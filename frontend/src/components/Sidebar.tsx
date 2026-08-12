@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ChevronLeft, ChevronRight, LogOut, BookOpen } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 

@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { Users, Briefcase, Sparkles, Mail } from 'lucide-react';
 
 export default function CareersPage() {

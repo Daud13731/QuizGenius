@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { Upload, Sparkles, FileText, CheckSquare, FileText as FileTextIcon, X, Eye, EyeOff, Download, Image as ImageIcon, BookOpen, Calculator } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { motion, AnimatePresence } from 'framer-motion'
+import { getApiUrl } from '../../utils/api'
 
 export default function TeacherUpload() {
   const [isDragging, setIsDragging] = useState(false)
@@ -9,7 +10,6 @@ export default function TeacherUpload() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [filePreview, setFilePreview] = useState<string | null>(null)
   const [extractedText, setExtractedText] = useState<string>('')
-  const [uploadedFileId, setUploadedFileId] = useState<string | null>(null)
   const [generatedQuestions, setGeneratedQuestions] = useState<any[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [showRawOutput, setShowRawOutput] = useState(false)
@@ -127,18 +127,17 @@ export default function TeacherUpload() {
     }
   }
 
-  const extractContent = async () => {
+  const extractContent = async (): Promise<{ success: boolean; fileId?: string }> => {
     if (!uploadedFile) {
       toast.error('Please upload a file first')
-      return false
+      return { success: false }
     }
 
-    setIsGenerating(true)
     try {
       const formData = new FormData()
       formData.append('file', uploadedFile)
 
-      const response = await fetch('http://localhost:8000/api/v1/teacher/upload-pdf', {
+      const response = await fetch(getApiUrl('/api/v1/teacher/upload-pdf'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -153,14 +152,10 @@ export default function TeacherUpload() {
 
       const data = await response.json()
       setExtractedText(data.extracted_text || '')
-      setUploadedFileId(data.file_id)
-      toast.success('File processed successfully!')
-      return true
+      return { success: true, fileId: data.file_id }
     } catch (error: any) {
       toast.error(error.message || 'Failed to process file')
-      return false
-    } finally {
-      setIsGenerating(false)
+      return { success: false }
     }
   }
 
@@ -186,8 +181,9 @@ export default function TeacherUpload() {
     setCurrentStep(0)
 
     try {
-      const success = await extractContent()
-      if (!success) {
+      const extractResult = await extractContent()
+      if (!extractResult.success || !extractResult.fileId) {
+        toast.error('Failed to process file. Please try again.')
         setIsGenerating(false)
         return
       }
@@ -201,7 +197,7 @@ export default function TeacherUpload() {
         }
       }, 1500)
 
-      const response = await fetch('http://localhost:8000/api/v1/teacher/generate-quiz', {
+      const response = await fetch(getApiUrl('/api/v1/teacher/generate-quiz'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -213,7 +209,7 @@ export default function TeacherUpload() {
           description: formData.description,
           difficulty: formData.difficulty,
           time_limit: formData.timeLimit,
-          file_id: uploadedFileId,
+          file_id: extractResult.fileId,
           question_format: questionFormat,
           num_mcq: formData.numMcq,
           num_short: formData.numShort,
@@ -289,7 +285,7 @@ export default function TeacherUpload() {
     if (!createdQuizId) return
     setIsGenerating(true)
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/teacher/quizzes/${createdQuizId}/publish`, {
+      const response = await fetch(getApiUrl(`/api/v1/teacher/quizzes/${createdQuizId}/publish`), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -758,7 +754,20 @@ export default function TeacherUpload() {
               Quiz Configuration
             </h2>
 
-            <form onSubmit={generateQuiz} className="space-y-4 lg:space-y-6">
+            <form onSubmit={generateQuiz} className="space-y-4 lg:space-y-6 relative">
+              {isGenerating && (
+                <div className="absolute inset-0 bg-[#0A0A0F]/80 backdrop-blur-md rounded-2xl flex items-center justify-center z-20">
+                  <div className="text-center">
+                    <div className="w-16 h-16 mx-auto mb-4 relative">
+                      <div className="absolute inset-0 rounded-full border-4 border-[#6366F1]/20"></div>
+                      <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#6366F1] animate-spin"></div>
+                      <div className="absolute inset-2 rounded-full border-2 border-transparent border-t-[#8B5CF6] animate-spin" style={{ animationDirection: 'reverse', animationDuration: '0.8s' }}></div>
+                    </div>
+                    <p className="text-white font-semibold text-lg">Generating your quiz with QuizGenius...</p>
+                    <p className="text-[#94A3B8] text-sm mt-1">Please wait, this usually takes a few seconds</p>
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-[#94A3B8] mb-2">

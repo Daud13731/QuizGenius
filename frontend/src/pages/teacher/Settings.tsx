@@ -15,7 +15,7 @@ export default function Settings() {
     department: user?.department || '',
   })
 
-  const [profilePicFile, setProfilePicFile] = useState<File | null>(null)
+  const [_profilePicFile, setProfilePicFile] = useState<File | null>(null)
   const [profilePicPreview, setProfilePicPreview] = useState<string | null>(null)
   const profilePicInputRef = useRef<HTMLInputElement>(null)
 

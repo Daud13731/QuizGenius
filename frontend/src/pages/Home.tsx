@@ -1,5 +1,5 @@
 import React from 'react'
-import { Brain, FileText, Sparkles, BarChart3, Database, CheckCircle, ArrowRight, Zap, Users, Activity, User, Target, Play, ShieldCheck } from 'lucide-react'
+import { Brain, FileText, Sparkles, BarChart3, Database, CheckCircle, ArrowRight, Zap, Users, Play, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import PricingPlans from '../components/PricingPlans'
@@ -45,16 +45,8 @@ export default function Home() {
     { num: 4, title: 'Students Attempt', desc: 'Share the quiz and track performance.', icon: <Users className="w-6 h-6" /> },
   ]
 
-  const stats = [
-    { value: '10,000+', label: 'Quizzes Generated', icon: <Activity className="w-6 h-6" /> },
-    { value: '500+', label: 'Teachers', icon: <User className="w-6 h-6" /> },
-    { value: '50,000+', label: 'Students', icon: <Users className="w-6 h-6" /> },
-    { value: '98%', label: 'Accuracy', icon: <Target className="w-6 h-6" /> },
-  ]
-
   return (
     <div className="overflow-hidden">
-{/* Hero Section */}
       <section className="relative overflow-hidden" style={{ background: '#0A0A0F' }}>
         {/* Background Grid */}
         <div className="hero-grid-bg" />

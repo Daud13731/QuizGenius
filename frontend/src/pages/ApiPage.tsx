@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import { Code, Terminal, Database, Zap, Shield } from 'lucide-react';
+import { Code } from 'lucide-react';
 
 export default function ApiPage() {
   return (
@@ -64,13 +63,13 @@ export default function ApiPage() {
                <div className="flex mb-2">
                  <span className="w-20 font-mono text-xs text-[#64748B]">Request Body:</span>
                  <span className="text-xs text-[#94A3B8]">
-                   {{ "email": "string", "password": "string", "name": "string", "role": "teacher|student" }}
+                    {`{"email": "string", "password": "string", "name": "string", "role": "teacher|student"}`}
                  </span>
                </div>
                <div className="flex">
                  <span className="w-20 font-mono text-xs text-[#64748B]">Response:</span>
                  <span className="text-xs text-[#94A3B8]">
-                   {{ "token": "string", "user": { "id": "string", "email": "string", "name": "string", "role": "string" }}}
+                    {`{""token"": ""string"", ""user"": { ""id"": ""string"", ""email"": ""string"", ""name"": ""string"", ""role"": ""string"" }}`}
                  </span>
                </div>
               </div>
@@ -94,13 +93,13 @@ export default function ApiPage() {
                <div className="flex mb-2">
                  <span className="w-20 font-mono text-xs text-[#64748B]">Request Body:</span>
                  <span className="text-xs text-[#94A3B8]">
-                   {{ "email": "string", "password": "string" }}
+                    {`{""email"": ""string"", ""password"": ""string""}`}
                  </span>
                </div>
                <div className="flex">
                  <span className="w-20 font-mono text-xs text-[#64748B]">Response:</span>
                  <span className="text-xs text-[#94A3B8]">
-                   {{ "token": "string", "user": { "id": "string", "email": "string", "name": "string", "role": "string" }}}
+                    {`{""token"": ""string"", ""user"": { ""id"": ""string"", ""email"": ""string"", ""name"": ""string"", ""role"": ""string"" }}`}
                  </span>
                </div>
               </div>
@@ -140,7 +139,7 @@ export default function ApiPage() {
                  <div className="flex">
                    <span className="w-20 font-mono text-xs text-[#64748B]">Response:</span>
                    <span className="text-xs text-[#94A3B8]">
-                     {{ "token": "string", "user": { "id": "string", "email": "string", "name": "string", "role": "string" }}}
+                     {`{""token"": ""string"", ""user"": { ""id"": ""string"", ""email"": ""string"", ""name"": ""string"", ""role"": ""string"" }}`}
                    </span>
                  </div>
               </div>
@@ -164,13 +163,13 @@ export default function ApiPage() {
                  <div className="flex mb-2">
                    <span className="w-20 font-mono text-xs text-[#64748B]">Request Body:</span>
                    <span className="text-xs text-[#94A3B8]">
-                     {{ "documentId": "string", "numQuestions": "number (1-50)", "difficulty": "easy|medium|hard" }}
+                     {`{""documentId"": ""string"", ""numQuestions"": ""number (1-50)"", ""difficulty"": ""easy|medium|hard""}`}
                    </span>
                  </div>
                  <div className="flex">
                    <span className="w-20 font-mono text-xs text-[#64748B]">Response:</span>
                    <span className="text-xs text-[#94A3B8]">
-                     {{ "quizId": "string", "title": "string", "questions": [{ "id": "string", "question": "string", "options": ["string"], "correctAnswer": "number", "explanation": "string" }]}}
+                      {`{""quizId"": ""string"", ""title"": ""string"", ""questions"": [{ ""id"": ""string"", ""question"": ""string"", ""options"": [""string""], ""correctAnswer"": ""number"", ""explanation"": ""string"" }]}`}
                    </span>
                  </div>
               </div>
@@ -210,7 +209,7 @@ export default function ApiPage() {
                  <div className="flex">
                    <span className="w-20 font-mono text-xs text-[#64748B]">Response:</span>
                    <span className="text-xs text-[#94A3B8]">
-                     {{ "quizzes": [{ "id": "string", "title": "string", "documentName": "string", "createdAt": "string (ISO date)" }]}}
+                      {`{""quizzes"": [{ ""id"": ""string"", ""title"": ""string"", ""documentName"": ""string"", ""createdAt"": ""string (ISO date)"" }]}`}
                    </span>
                  </div>
               </div>

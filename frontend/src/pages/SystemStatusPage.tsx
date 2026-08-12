@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { CheckCircle2, Database, Monitor, Wifi, Clock } from 'lucide-react';
 
 export default function SystemStatusPage() {

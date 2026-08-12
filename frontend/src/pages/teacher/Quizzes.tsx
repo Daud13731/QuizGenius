@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   BarChart3,
   FileText,
@@ -9,8 +9,6 @@ import {
   Upload,
   ChevronLeft,
   ChevronRight,
-  CheckCircle,
-  XCircle,
   Copy,
   Share2,
   Trash2,
@@ -25,7 +23,6 @@ export default function Quizzes() {
   const [activeTab, setActiveTab] = useState("quizzes");
   const { user, logout } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [quizToDelete, setQuizToDelete] = useState<number | null>(null);

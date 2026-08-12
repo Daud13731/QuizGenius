@@ -49,6 +49,8 @@ def _marks_for_question_type(quiz_data, question_type):
     return marks["mcq_marks"]
 
 def _serialize_question(q, default_difficulty="medium"):
+    steps = json.loads(q.steps) if q.steps else []
+    print(f"[DEBUG] Returning question id={q.id} type={q.question_type} steps_raw={q.steps} steps_parsed={steps}")
     return {
         "id": q.id,
         "quiz_id": q.quiz_id,
@@ -60,7 +62,7 @@ def _serialize_question(q, default_difficulty="medium"):
         "points": q.points,
         "difficulty": q.difficulty.value if q.difficulty else default_difficulty,
         "order": q.order,
-        "steps": json.loads(q.steps) if q.steps else None
+        "steps": steps
     }
 
 def _serialize_quiz(quiz, default_difficulty="medium"):
@@ -165,15 +167,7 @@ async def upload_pdf(
             detail="File size exceeds 10MB limit"
         )
     
-    upload_dir = "uploads"
-    import os as _os
-    _os.makedirs(upload_dir, exist_ok=True)
-    
-    file_content = await file.read()
-    file_path = _os.path.join(upload_dir, file.filename)
-    
-    with open(file_path, "wb") as f:
-        f.write(file_content)
+    file_content = contents
     
     # Determine file type and process accordingly
     if file.content_type == "application/pdf":
@@ -337,6 +331,9 @@ def generate_ai_quiz(
             model_answer = q_data.get("model_answer", "")
             steps_json = json.dumps(q_data.get("steps", [])) if q_type == "step_based" else None
             
+            print(f"[DEBUG] Saving question type={q_type} has_steps={('steps' in q_data)} steps_value={q_data.get('steps')}")
+            print(f"[DEBUG] steps_json for DB: {steps_json}")
+            
             if q_type in ["short", "long"]:
                 explanation = model_answer
             
@@ -357,7 +354,13 @@ def generate_ai_quiz(
         db.commit()
         db.refresh(quiz)
         
-        return _serialize_quiz(quiz, quiz_data.difficulty)
+        db.commit()
+        db.refresh(quiz)
+        
+        serialized = _serialize_quiz(quiz, quiz_data.difficulty)
+        print(f"[DEBUG] Final serialized response questions[1] keys: {list(serialized['questions'][1].keys()) if len(serialized['questions']) > 1 else 'N/A'}")
+        print(f"[DEBUG] Final serialized response questions[1] steps: {serialized['questions'][1].get('steps') if len(serialized['questions']) > 1 else 'N/A'}")
+        return serialized
         
     except HTTPException:
         raise

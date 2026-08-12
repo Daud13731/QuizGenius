@@ -140,7 +140,13 @@ CONTENT: {content[:5000]}"""
     elif "```" in text:
         text = text.split("```")[1].split("```")[0]
     
-    return json.loads(text.strip())
+    result = json.loads(text.strip())
+    print(f"[DEBUG] Raw AI response questions count: {len(result.get('questions', []))}")
+    for q in result.get('questions', []):
+        if q.get('type') == 'step_based':
+            print(f"[DEBUG] step_based question steps count: {len(q.get('steps', []))}")
+            print(f"[DEBUG] step_based question full data: {q}")
+    return result
 
 def build_prompt(content, num_mcq, num_short, 
     num_long, difficulty):

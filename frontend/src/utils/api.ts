@@ -1,11 +1,17 @@
 import axios from 'axios'
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
 export const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${API_BASE}/api/v1`,
   headers: {
     'Content-Type': 'application/json',
   },
 })
+
+export function getApiUrl(path: string): string {
+  return `${API_BASE}${path}`
+}
 
 // Request interceptor
 api.interceptors.request.use(

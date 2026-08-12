@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { UserPlus, Mail, Lock, Eye, EyeOff, Sparkles, X } from 'lucide-react'
+import { getApiUrl } from '../utils/api'
 
 interface FormData {
   fullName: string
@@ -78,7 +79,7 @@ export default function Register() {
 
      try {
        // Register user
-       const regRes = await fetch('http://localhost:8000/api/v1/auth/register', {
+        const regRes = await fetch(getApiUrl('/api/v1/auth/register'), {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify(payload),
@@ -90,7 +91,7 @@ export default function Register() {
        }
 
        // Login after successful registration
-       const loginRes = await fetch('http://localhost:8000/api/v1/auth/login', {
+        const loginRes = await fetch(getApiUrl('/api/v1/auth/login'), {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({
@@ -109,7 +110,7 @@ export default function Register() {
        localStorage.setItem('token', token)
 
        // Fetch user info
-       const userRes = await fetch('http://localhost:8000/api/v1/auth/me', {
+        const userRes = await fetch(getApiUrl('/api/v1/auth/me'), {
          headers: { Authorization: `Bearer ${token}` },
        })
 

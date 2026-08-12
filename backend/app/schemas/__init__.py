@@ -1,6 +1,6 @@
 # Schemas package
 from pydantic import BaseModel, EmailStr, validator
-from typing import Optional, List
+from typing import Optional, List, Any
 from datetime import datetime
 
 # User schemas
@@ -60,6 +60,7 @@ class QuestionResponse(QuestionBase):
     id: int
     quiz_id: int
     order: int
+    steps: Optional[list] = []
 
     class Config:
         from_attributes = True
@@ -180,12 +181,12 @@ class QuizGenAICreate(BaseModel):
     difficulty: str = "medium"
     time_limit: Optional[int] = None
     file_id: str  # Required for PDF content
-    question_format: str = "theory"
+    question_format: Optional[str] = "theory"
     num_mcq: int = 5
     num_short: int = 3
     num_long: int = 2
-    num_step_problems: int = 3
-    steps_per_problem: int = 4
+    num_step_problems: Optional[int] = 0
+    steps_per_problem: Optional[int] = 4
     mcq_marks: float = 1
     short_question_marks: float = 1
     long_question_marks: float = 1

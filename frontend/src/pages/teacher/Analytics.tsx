@@ -63,8 +63,6 @@ export default function Analytics() {
     { week: 'Week 6', students: 325 },
   ]
 
-  const COLORS = ['#6366F1', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981']
-
   return (
     <div className="min-h-screen flex" style={{ background: '#0A0A0F' }}>
       {/* Sidebar */}

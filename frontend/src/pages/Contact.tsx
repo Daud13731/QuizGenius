@@ -29,7 +29,7 @@ export default function Contact() {
 
   const contactInfo = [
     { icon: <Mail className="w-6 h-6" />, title: 'Email', value: 'hello@quizgenius.com' },
-    { icon: <MapPin className="w-6 h-6" />, title: 'Location', value: 'San Francisco, CA' },
+    { icon: <MapPin className="w-6 h-6" />, title: 'Location', value: 'City University of Science and Information Technology' },
     { icon: <Clock className="w-6 h-6" />, title: 'Response Time', value: 'Within 24 hours' },
   ]
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import { api } from '../utils/api'
 import toast from 'react-hot-toast'
 
 interface User {
@@ -8,6 +8,14 @@ interface User {
   email: string
   full_name: string
   role: 'teacher' | 'student'
+  university?: string
+  department?: string
+  subject?: string
+  roll_number?: string
+  batch?: string
+  student_id?: string
+  is_active?: boolean
+  created_at?: string
 }
 
 interface AuthContextType {
@@ -29,35 +37,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+      api.defaults.headers.common['Authorization'] = `Bearer ${token}`
       fetchUser()
     } else {
-      delete axios.defaults.headers.common['Authorization']
+      delete api.defaults.headers.common['Authorization']
     }
   }, [token])
 
   const fetchUser = async () => {
     try {
-      const response = await axios.get('/api/v1/auth/me')
+      const response = await api.get('/auth/me')
       setUser(response.data)
     } catch (error) {
       localStorage.removeItem('token')
       setToken(null)
-      delete axios.defaults.headers.common['Authorization']
+      delete api.defaults.headers.common['Authorization']
     }
   }
 
   const login = async (email: string, password: string) => {
     setIsLoading(true)
     try {
-      const response = await axios.post('/api/v1/auth/login', { email, password })
+      const response = await api.post('/auth/login', { email, password })
       const { access_token } = response.data
       localStorage.setItem('token', access_token)
       setToken(access_token)
-      axios.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
+      api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
       
       // Fetch user info and redirect based on role
-      const userResponse = await axios.get('/api/v1/auth/me')
+      const userResponse = await api.get('/auth/me')
       const currentUser = userResponse.data
       setUser(currentUser)
       toast.success('Welcome back!')
@@ -78,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (data: any) => {
     setIsLoading(true)
     try {
-      await axios.post('/api/v1/auth/register', data)
+      await api.post('/auth/register', data)
       await login(data.email, data.password)
     } catch (error: any) {
       toast.error(error.response?.data?.detail || 'Registration failed')
@@ -92,8 +100,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('token')
     setToken(null)
     setUser(null)
-    delete axios.defaults.headers.common['Authorization']
+    delete api.defaults.headers.common['Authorization']
     toast.success('Logged out successfully')
+    navigate('/')
   }
 
   return (

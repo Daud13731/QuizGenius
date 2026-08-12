@@ -20,9 +20,11 @@ interface StepBasedQuestionProps {
 }
 
 export default function StepBasedQuestion({ question, onComplete }: StepBasedQuestionProps) {
+  console.log('StepBasedQuestion received:', question)
+
   const [currentStep, setCurrentStep] = useState(0)
   const [selectedOptions, setSelectedOptions] = useState<(string | null)[]>(
-    new Array(question.steps.length).fill(null)
+    question.steps?.length ? new Array(question.steps.length).fill(null) : []
   )
   const [feedback, setFeedback] = useState<{ correct: boolean; show: boolean }>({
     correct: false,
@@ -31,8 +33,26 @@ export default function StepBasedQuestion({ question, onComplete }: StepBasedQue
   const [isDragging, setIsDragging] = useState(false)
   const [draggedOption, setDraggedOption] = useState<string | null>(null)
 
-  const totalSteps = question.steps.length
-  const currentStepData = question.steps[currentStep]
+  const totalSteps = question.steps?.length || 0
+  const currentStepData = question.steps?.[currentStep]
+
+  if (!question.steps || question.steps.length === 0) {
+    return (
+      <div className="p-6 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400">
+        Error: This question has no steps data. Please contact your teacher.
+      </div>
+    )
+  }
+
+  if (!currentStepData) {
+    console.error('Step data missing at index', currentStep, 'steps:', question.steps)
+    return (
+      <div className="p-6 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400">
+        Error loading this step. Please refresh and try again.
+      </div>
+    )
+  }
+
   const isLastStep = currentStep === totalSteps - 1
 
   const handleDragStart = (option: string) => {

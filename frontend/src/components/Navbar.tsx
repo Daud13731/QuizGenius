@@ -17,6 +17,17 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isMobileMenuOpen]);
+
   const isTeacher = user?.role === "teacher";
   const isStudent = user?.role === "student";
 
@@ -151,7 +162,7 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden navbar-premium border-t border-white/5 px-4 py-6">
+        <div className="lg:hidden bg-[#0A0A0F] border-t border-white/5 px-4 py-6 overflow-y-auto max-h-[calc(100vh-68px)]">
           <div className="flex flex-col space-y-3">
             {navLinks.map((link) => (
               <Link

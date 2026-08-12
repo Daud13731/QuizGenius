@@ -23,6 +23,9 @@ def init_db():
 
 def migrate_db(engine):
     """Add new columns to existing tables if needed (for development)."""
+    if "sqlite" not in str(engine.url):
+        return
+
     with engine.connect() as conn:
         # Check if 'feedback' column exists in student_answers
         cols = conn.execute(text("PRAGMA table_info(student_answers)")).fetchall()

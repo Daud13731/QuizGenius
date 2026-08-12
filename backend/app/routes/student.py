@@ -105,6 +105,8 @@ def get_quiz(quiz_id: int, current_user: User = Depends(get_current_student), db
     # Manually build response to ensure proper JSON formatting (especially options)
     questions_list = []
     for q in quiz.questions:
+        steps_parsed = json.loads(q.steps) if q.steps else []
+        print(f"[DEBUG] Returning question id={q.id} type={q.question_type} steps_raw={q.steps} steps_parsed={steps_parsed}")
         questions_list.append({
             "id": q.id,
             "quiz_id": q.quiz_id,
@@ -113,7 +115,7 @@ def get_quiz(quiz_id: int, current_user: User = Depends(get_current_student), db
             "options": json.loads(q.options) if q.options else [],
             "correct_answer": q.correct_answer,
             "explanation": q.explanation,
-            "steps": json.loads(q.steps) if q.steps else None,
+            "steps": steps_parsed,
             "points": q.points,
             "difficulty": q.difficulty.value if q.difficulty else "medium",
             "order": q.order
@@ -254,10 +256,12 @@ def submit_quiz_attempt(
                 else:
                     is_correct = False
                     points = 0
+                feedback_text = f"{correct_steps} out of {total_steps} steps correct"
             except Exception as e:
                 print(f"[ERROR] Step-based evaluation failed: {str(e)}")
                 is_correct = False
                 points = 0
+                feedback_text = "Evaluation failed for step-based question."
         elif question.question_type.value in ["short_answer", "long_answer"]:
             debug_path = None
             if is_answer_invalid(student_answer):

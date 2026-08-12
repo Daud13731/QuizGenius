@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 export default function JoinQuiz() {
   const [searchParams] = useSearchParams();
   const [code, setCode] = useState(searchParams.get("code") || "");
-  const [quiz, setQuiz] = useState<any>(null);
+  const [_quiz, setQuiz] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { user } = useAuth();
