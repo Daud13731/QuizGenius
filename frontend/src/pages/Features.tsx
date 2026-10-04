@@ -1,4 +1,4 @@
-import { FileText, Sparkles, Zap, CheckCircle, BarChart3, Database, Clock, Users, Shield, TrendingUp, Brain, Palette } from 'lucide-react'
+import { FileText, Sparkles, Zap, CheckCircle, BarChart3, Database, Clock, Users, Shield, TrendingUp, Brain, Palette, Lightbulb, ArrowRight } from 'lucide-react'
 import { motion } from 'framer-motion'
 
 export default function Features() {
@@ -140,25 +140,41 @@ export default function Features() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="glass-card p-10"
+            className="cta-premium-card px-6 py-10 sm:px-12 sm:py-12"
           >
-            <h2 className="text-2xl font-bold text-white mb-4">Ready to Get Started?</h2>
-            <p className="text-[#94A3B8] mb-6">
-              Join thousands of educators who are saving time and improving learning outcomes.
-            </p>
-            <div className="flex gap-4 justify-center">
-              <a
-                href="/register"
-                className="btn-premium-primary"
-              >
-                Start Free Trial
-              </a>
-              <a
-                href="/pricing"
-                className="btn-premium-secondary"
-              >
-                View Pricing
-              </a>
+            <div className="cta-premium-grid" aria-hidden="true" />
+            <div className="cta-bulb-glow" aria-hidden="true" />
+            <Lightbulb className="absolute -top-8 -right-7 w-28 h-28 text-[#818CF8] opacity-[0.07] blur-[2px]" aria-hidden="true" />
+
+            <div className="relative z-10">
+              <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mb-4">
+                Ready to Get Started?
+              </h2>
+              <p className="text-[#94A3B8] max-w-xl mx-auto mb-9">
+                Join thousands of educators who are saving time and improving learning outcomes.
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4">
+                <div className="w-full sm:w-[200px]">
+                  <a
+                    href="/register"
+                    className="btn-premium-primary"
+                  >
+                    Start Free Trial
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+                </div>
+                <div className="w-full sm:w-[200px]">
+                  <a
+                    href="/pricing"
+                    className="btn-premium-secondary w-full inline-flex items-center justify-center transition-all duration-200 hover:-translate-y-px hover:shadow-[0_10px_30px_-12px_rgba(99,102,241,0.45)]"
+                  >
+                    View Pricing
+                  </a>
+                </div>
+              </div>
+
+              <p className="text-xs text-[#64748B] mt-6">No credit card required</p>
             </div>
           </motion.div>
         </div>

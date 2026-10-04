@@ -286,6 +286,41 @@ section {
   background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.1));
 }
 
+/* Benefit card (About - Why QuizGenius) */
+.benefit-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 22px;
+  transition: all 0.18s ease;
+}
+
+.benefit-card:hover {
+  border-color: rgba(99,102,241,0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 0 28px -6px rgba(99,102,241,0.28);
+}
+
+.benefit-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #A5B4FC;
+  background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.1));
+  border: 1px solid rgba(99,102,241,0.2);
+  margin-bottom: 14px;
+  transition: all 0.18s ease;
+}
+
+.benefit-card:hover .benefit-card-icon {
+  color: #C7D2FE;
+  border-color: rgba(99,102,241,0.4);
+  box-shadow: 0 0 18px -6px rgba(99,102,241,0.55);
+}
+
 /* Stats section */
 .stats-section {
   background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(6,182,212,0.05) 100%);
@@ -384,6 +419,390 @@ section {
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 20px;
   padding: 48px;
+}
+
+/* ── Auth page backdrop ─────────────────────────────────────────────
+   Decorative layers only: static, blurred and GPU-composited so the
+   page stays cheap to paint. The form card renders above them.        */
+
+.auth-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Soft grid, faded out toward the edges so it never competes with the card */
+.auth-backdrop-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 72px 72px;
+  opacity: 0.6;
+  -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 48%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 62% 58% at 50% 48%, #000 0%, transparent 78%);
+}
+
+/* Oversized watermark of the real QuizGenius logo (shared with the navbar) */
+.auth-watermark {
+  position: absolute;
+  top: 46%;
+  left: 54%;
+  transform: translate(-50%, -50%) scale(4.5);
+  transform-origin: center;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  opacity: 0.1;
+  filter: blur(4px) drop-shadow(0 0 70px rgba(99, 102, 241, 0.55));
+}
+
+/* Soft glow lighting */
+.auth-backdrop-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+}
+
+.auth-glow-indigo {
+  width: 640px;
+  height: 640px;
+  top: -220px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, transparent 70%);
+}
+
+.auth-glow-violet {
+  width: 520px;
+  height: 520px;
+  bottom: -200px;
+  right: -120px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.16) 0%, transparent 70%);
+}
+
+.auth-glow-cyan {
+  width: 460px;
+  height: 460px;
+  bottom: 4%;
+  left: -160px;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.10) 0%, transparent 70%);
+}
+
+/* Translucent abstract boxes */
+.auth-backdrop-box {
+  position: absolute;
+  border-radius: 24px;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  background: linear-gradient(140deg, rgba(99, 102, 241, 0.2) 0%, rgba(139, 92, 246, 0.1) 55%, rgba(6, 182, 212, 0.08) 100%);
+  box-shadow: 0 0 70px -22px rgba(99, 102, 241, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.auth-box-1 {
+  width: 210px;
+  height: 210px;
+  top: 14%;
+  left: 8%;
+  transform: rotate(-8deg);
+}
+
+.auth-box-2 {
+  width: 150px;
+  height: 150px;
+  top: 58%;
+  right: 10%;
+  transform: rotate(10deg);
+}
+
+.auth-box-3 {
+  width: 110px;
+  height: 110px;
+  bottom: 12%;
+  left: 22%;
+  transform: rotate(4deg);
+}
+
+@media (max-width: 768px) {
+  .auth-backdrop-grid {
+    background-size: 52px 52px;
+    opacity: 0.45;
+  }
+
+  .auth-box-2,
+  .auth-box-3 {
+    display: none;
+  }
+
+  .auth-box-1 {
+    width: 150px;
+    height: 150px;
+    top: 6%;
+    left: 2%;
+  }
+
+  .auth-glow-cyan {
+    display: none;
+  }
+
+  .auth-watermark {
+    top: 44%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(2);
+    opacity: 0.09;
+    filter: blur(3px) drop-shadow(0 0 50px rgba(99, 102, 241, 0.45));
+  }
+}
+
+/* Tablet: keep decorations present but quieter */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .auth-backdrop-box {
+    opacity: 0.75;
+  }
+
+  .auth-box-1 {
+    width: 170px;
+    height: 170px;
+    top: 10%;
+    left: 3%;
+  }
+
+  .auth-watermark {
+    left: 52%;
+    transform: translate(-50%, -50%) scale(3);
+  }
+}
+
+/* ── Auth card surface (Login / Signup) ─────────────────────────────
+   Scoped with .auth-card so the global .premium-input /
+   .btn-premium-primary styles other pages rely on stay untouched.    */
+
+.auth-card {
+  background: linear-gradient(160deg, rgba(28, 28, 40, 0.92) 0%, rgba(17, 17, 26, 0.94) 55%, rgba(13, 13, 20, 0.96) 100%);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 24px;
+  box-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(99, 102, 241, 0.05), 0 0 70px -34px rgba(99, 102, 241, 0.55);
+}
+
+/* Close button */
+.auth-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #64748B;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.auth-close:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #E2E8F0;
+}
+
+/* Header block */
+.auth-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.auth-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  border-radius: 20px;
+  background: linear-gradient(140deg, #6366F1 0%, #7C5CF0 55%, #8B5CF6 100%);
+  box-shadow: 0 16px 36px -14px rgba(99, 102, 241, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.auth-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+}
+
+.auth-subtitle {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #94A3B8;
+}
+
+/* Form rhythm */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth-card label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #94A3B8;
+}
+
+/* Fields */
+.auth-card .premium-input {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 13px 16px;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.auth-card .premium-input.pl-12 {
+  padding-left: 46px;
+}
+
+.auth-card .premium-input.pr-12 {
+  padding-right: 46px;
+}
+
+.auth-card .premium-input:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.auth-card .premium-input:focus {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(129, 140, 248, 0.75);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12), 0 0 20px -6px rgba(99, 102, 241, 0.5);
+}
+
+.auth-card .premium-input::placeholder {
+  color: rgba(203, 213, 225, 0.42);
+}
+
+.auth-field-icon {
+  color: #64748B;
+  transition: color 0.18s ease;
+}
+
+.auth-card .relative:focus-within .auth-field-icon {
+  color: #A5B4FC;
+}
+
+.auth-eye-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #64748B;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.auth-eye-toggle:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #E2E8F0;
+}
+
+/* Student / Teacher selector */
+.auth-role {
+  flex: 1;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #94A3B8;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.auth-role:hover {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(129, 140, 248, 0.5);
+  color: #E2E8F0;
+}
+
+.auth-role:focus-visible {
+  outline: 2px solid rgba(129, 140, 248, 0.7);
+  outline-offset: 2px;
+}
+
+.auth-role-active {
+  background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
+  border-color: rgba(139, 92, 246, 0.65);
+  color: #FFFFFF;
+  box-shadow: 0 10px 26px -12px rgba(99, 102, 241, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.auth-role-active:hover {
+  background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
+  border-color: rgba(139, 92, 246, 0.8);
+  color: #FFFFFF;
+}
+
+/* Primary submit */
+.auth-card .btn-premium-primary {
+  background: linear-gradient(135deg, #6366F1 0%, #7C5CF0 50%, #8B5CF6 100%);
+  border-radius: 12px;
+  padding: 14px 28px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 12px 30px -14px rgba(99, 102, 241, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.auth-card .btn-premium-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 34px -14px rgba(99, 102, 241, 1), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.auth-card .btn-premium-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.auth-card .btn-premium-primary:focus-visible {
+  outline: 2px solid rgba(129, 140, 248, 0.8);
+  outline-offset: 3px;
+}
+
+.auth-card .btn-premium-primary:disabled {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Bottom switch link */
+.auth-bottom {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #94A3B8;
+}
+
+.auth-link {
+  color: #818CF8;
+  font-weight: 600;
+  transition: color 0.18s ease, text-shadow 0.18s ease;
+}
+
+.auth-link:hover {
+  color: #A5B4FC;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-shadow: 0 0 18px rgba(129, 140, 248, 0.6);
 }
 
 /* Premium input */
@@ -496,6 +915,50 @@ section {
   border-color: rgba(255,255,255,0.3);
 }
 
+/* Premium CTA card */
+.cta-premium-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(99, 102, 241, 0.22);
+  border-radius: 22px;
+  box-shadow:
+    0 0 70px -18px rgba(99, 102, 241, 0.4),
+    0 24px 60px -32px rgba(0, 0, 0, 0.9);
+}
+
+.cta-premium-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(99, 102, 241, 0.22) 0%, rgba(139, 92, 246, 0.1) 40%, transparent 72%);
+}
+
+.cta-premium-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, #000 0%, transparent 75%);
+}
+
+.cta-bulb-glow {
+  position: absolute;
+  top: -56px;
+  right: -48px;
+  width: 200px;
+  height: 200px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.22) 0%, transparent 68%);
+  filter: blur(30px);
+}
+
 /* Pricing card premium */
 .pricing-card {
   background: var(--bg-secondary);
@@ -586,36 +1049,6 @@ section {
   background: linear-gradient(135deg, #6366F1, #8B5CF6);
   border-radius: 50%;
   border: 3px solid var(--bg-primary);
-}
-
-/* Team card */
-.team-card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 32px;
-  text-align: center;
-  transition: all 0.3s ease;
-}
-
-.team-card:hover {
-  border-color: rgba(99,102,241,0.4);
-  box-shadow: 0 0 30px rgba(99,102,241,0.15);
-  transform: translateY(-4px);
-}
-
-.team-avatar {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #6366F1, #8B5CF6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 16px;
-  font-size: 24px;
-  font-weight: 700;
-  color: white;
 }
 
 /* Testimonial card */
@@ -1076,17 +1509,6 @@ section {
   z-index: 40;
 }
 
-.sidebar-premium {
-  width: 260px;
-  position: fixed;
-  left: 0;
-  top: 0;
-  height: 100vh;
-  background: #0D0D14;
-  border-right: 1px solid rgba(255,255,255,0.06);
-  z-index: 40;
-}
-
 .sidebar-item {
   display: flex;
   align-items: center;
@@ -1341,6 +1763,302 @@ section {
   justify-content: center;
   color: #10B981;
   flex-shrink: 0;
+}
+
+/* ── Join Quiz Card ─────────────────────────────────────────── */
+
+.join-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #14141C 0%, #0D0D14 100%);
+  border: 1px solid rgba(99, 102, 241, 0.26);
+  border-radius: 20px;
+  box-shadow:
+    0 0 60px -16px rgba(99, 102, 241, 0.45),
+    0 28px 60px -28px rgba(0, 0, 0, 0.95);
+}
+
+.join-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 55% at 50% 0%, rgba(99, 102, 241, 0.18) 0%, transparent 72%);
+}
+
+.join-card-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 40%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 70% 70% at 50% 40%, #000 0%, transparent 78%);
+}
+
+.join-card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto;
+  border-radius: 16px;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  box-shadow: 0 10px 30px -10px rgba(99, 102, 241, 0.8);
+}
+
+/* ── Hero Quiz Demo Popover ─────────────────────────────────── */
+
+.demo-popover {
+  position: fixed;
+  z-index: 70;
+  padding: 16px;
+  text-align: left;
+  background: linear-gradient(180deg, #14141C 0%, #0D0D14 100%);
+  border: 1px solid rgba(99, 102, 241, 0.28);
+  border-radius: 18px;
+  box-shadow:
+    0 0 50px -14px rgba(99, 102, 241, 0.45),
+    0 28px 60px -24px rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transform-origin: top left;
+  overflow-y: auto;
+}
+
+.demo-popover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(99, 102, 241, 0.16) 0%, transparent 70%);
+}
+
+.demo-popover-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 100px;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(99, 102, 241, 0.28);
+  color: #A5B4FC;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.demo-popover-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #64748B;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.demo-popover-close:hover {
+  color: #E2E8F0;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.demo-answer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  color: #E2E8F0;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.demo-answer:hover {
+  border-color: rgba(99, 102, 241, 0.55);
+  box-shadow: 0 0 18px -6px rgba(99, 102, 241, 0.5);
+  background: rgba(99, 102, 241, 0.07);
+}
+
+.demo-answer-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94A3B8;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+
+.demo-answer-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.demo-answer-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.demo-answer.is-correct {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: 0 0 20px -8px rgba(16, 185, 129, 0.6);
+  color: #FFFFFF;
+}
+
+.demo-answer.is-correct .demo-answer-letter {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #34D399;
+}
+
+.demo-answer.is-correct .demo-answer-icon {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34D399;
+}
+
+.demo-answer.is-wrong {
+  background: rgba(239, 68, 68, 0.09);
+  border-color: rgba(239, 68, 68, 0.5);
+  box-shadow: 0 0 20px -8px rgba(239, 68, 68, 0.5);
+  color: #FFFFFF;
+}
+
+.demo-answer.is-wrong .demo-answer-letter {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #F87171;
+}
+
+.demo-answer.is-wrong .demo-answer-icon {
+  background: rgba(239, 68, 68, 0.18);
+  color: #F87171;
+}
+
+.demo-answer.is-reveal {
+  background: rgba(16, 185, 129, 0.06);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.demo-answer.is-reveal .demo-answer-letter {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #34D399;
+}
+
+.demo-answer.is-reveal .demo-answer-icon {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+}
+
+.demo-feedback {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+
+.demo-feedback.is-correct {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.demo-feedback.is-wrong {
+  background: rgba(239, 68, 68, 0.07);
+  border-color: rgba(239, 68, 68, 0.26);
+}
+
+.demo-feedback-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.demo-feedback.is-correct .demo-feedback-icon {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34D399;
+}
+
+.demo-feedback.is-wrong .demo-feedback-icon {
+  background: rgba(239, 68, 68, 0.18);
+  color: #F87171;
+}
+
+.demo-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #E2E8F0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.demo-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+
+.demo-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  border: none;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 4px 16px -6px rgba(99, 102, 241, 0.6);
+}
+
+.demo-cta-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -6px rgba(99, 102, 241, 0.7);
 }
 
 /* ── Hero Visual - AI Workflow ─────────────────────────────── */

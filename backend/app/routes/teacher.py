@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from typing import List, Optional, Dict
 from app.database import get_db
-from app.models import User, Quiz, QuizAttempt, StudentAnswer, Question
-from app.schemas import QuizCreate, QuizResponse, QuizListResponse, QuestionCreate, TeacherMetrics, QuizGenAICreate, StudentResultResponse, StudentsListResponse
+from app.models import User, UserRole, Quiz, QuizAttempt, StudentAnswer, Question, Course, CourseEnrollment
+from app.schemas import QuizCreate, QuizResponse, QuizListResponse, QuizCourseAssign, QuestionCreate, TeacherMetrics, QuizGenAICreate, StudentResultResponse, StudentsListResponse, CourseCreate, CourseResponse, CoursesListResponse, CourseEnrollmentCreate, CourseEnrollmentItem, CourseEnrollmentsListResponse, StudentLookupResponse, CourseQuizItem, CourseQuizListResponse
 from app.utils.auth import get_current_user, get_current_teacher
 from app.services.quiz_service import extract_text_from_pdf, generate_from_text, generate_from_single_image, generate_step_math_questions
+from app.services.usage import check_quota, lock_and_check_quota
 from datetime import datetime, timedelta
 import json
 import random
@@ -26,6 +28,85 @@ def _generate_file_id() -> str:
 def generate_join_code() -> str:
     chars = string.ascii_uppercase + string.digits
     return 'QZ-' + ''.join(random.choice(chars) for _ in range(4))
+
+# Readable alphabet for course codes (no ambiguous characters like O/0 or I/1)
+_COURSE_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+def _generate_course_code(db: Session) -> str:
+    for _ in range(20):
+        code = 'QG-' + ''.join(random.choice(_COURSE_CODE_CHARS) for _ in range(5))
+        exists = db.query(Course).filter(Course.course_code == code).first()
+        if not exists:
+            return code
+    raise HTTPException(status_code=500, detail="Could not generate a unique course code")
+
+def _serialize_course(course: Course) -> dict:
+    return {
+        "id": course.id,
+        "name": course.name,
+        "description": course.description,
+        "short_name": course.short_name,
+        "course_code": course.course_code,
+        "teacher_id": course.teacher_id,
+        "created_at": course.created_at.strftime("%Y-%m-%d") if course.created_at else "",
+        # Real enrollment count for this specific course
+        "student_count": len(course.enrollments),
+        # Real number of quizzes assigned to this course
+        "quiz_count": len(course.quizzes),
+    }
+
+def _serialize_enrollment(enrollment: CourseEnrollment) -> dict:
+    student = enrollment.student
+    return {
+        "enrollment_id": enrollment.id,
+        "course_id": enrollment.course_id,
+        "student_id": (student.student_id or f"STU-{student.id:04d}") if student else "",
+        "full_name": student.full_name if student else "",
+        "email": student.email if student else "",
+        "university": student.university if student else None,
+        "department": student.department if student else None,
+        "joined_at": enrollment.joined_at.strftime("%Y-%m-%d") if enrollment.joined_at else "",
+    }
+
+def _get_owned_course(db: Session, course_id: int, teacher: User) -> Course:
+    """Return the course only when it belongs to the signed-in teacher.
+
+    A teacher must never be able to read or change another teacher's course,
+    so an unowned course is reported as not found.
+    """
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if course is None or course.teacher_id != teacher.id:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return course
+
+def _get_owned_quiz(db: Session, quiz_id: int, teacher: User) -> Quiz:
+    """Return the quiz only when the signed-in teacher created it.
+
+    A teacher must never be able to read or change another teacher's quiz,
+    so an unowned quiz is reported as not found.
+    """
+    quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+    if quiz is None or quiz.creator_id != teacher.id:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+    return quiz
+
+def _find_student_by_code(db: Session, raw_student_id: str) -> User:
+    """Look up a registered student account by its student ID."""
+    code = (raw_student_id or "").strip().upper()
+    if not code:
+        raise HTTPException(status_code=400, detail="Student ID is required")
+
+    student = db.query(User).filter(func.upper(User.student_id) == code).first()
+
+    # Fallback for legacy accounts without a stored student ID (STU-0002 style)
+    if student is None and code.startswith("STU-") and code[4:].isdigit():
+        student = db.query(User).filter(User.id == int(code[4:])).first()
+
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student not found.")
+    if student.role != UserRole.STUDENT:
+        raise HTTPException(status_code=400, detail="This account is not a student.")
+    return student
 
 def _quiz_marks_payload(quiz_data):
     fallback = getattr(quiz_data, "points_per_question", None) or 1
@@ -73,6 +154,7 @@ def _serialize_quiz(quiz, default_difficulty="medium"):
         "subject": quiz.subject,
         "difficulty": quiz.difficulty.value if quiz.difficulty else default_difficulty,
         "creator_id": quiz.creator_id,
+        "course_id": quiz.course_id,
         "created_at": quiz.created_at,
         "time_limit": quiz.time_limit,
         "is_published": quiz.is_published,
@@ -108,11 +190,12 @@ def _get_file_content(file_id: str) -> Optional[dict]:
 @router.get("/dashboard/metrics", response_model=TeacherMetrics)
 def get_teacher_metrics(current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
     total_quizzes = db.query(Quiz).filter(Quiz.creator_id == current_user.id).count()
-    # Count unique students who attempted teacher's quizzes
-    student_ids = db.query(QuizAttempt.student_id).join(Quiz).filter(
-        Quiz.creator_id == current_user.id
+    # Unique students enrolled in this teacher's courses (a student enrolled in
+    # two of the teacher's courses is counted once)
+    enrolled_student_ids = db.query(CourseEnrollment.student_id).join(Course).filter(
+        Course.teacher_id == current_user.id
     ).distinct().all()
-    active_students = len(student_ids)
+    active_students = len(enrolled_student_ids)
 
     # Average score this week
     week_ago = datetime.utcnow() - timedelta(days=7)
@@ -126,12 +209,186 @@ def get_teacher_metrics(current_user: User = Depends(get_current_teacher), db: S
     # Pending reviews (assuming we have a review field)
     pending_reviews = 0  # Implement based on your model
 
+    total_courses = db.query(Course).filter(Course.teacher_id == current_user.id).count()
+
     return TeacherMetrics(
         total_quizzes=total_quizzes,
         active_students=active_students,
         avg_score_week=round(avg_score, 1),
-        pending_reviews=pending_reviews
+        pending_reviews=pending_reviews,
+        total_courses=total_courses
     )
+
+
+# ── Courses ────────────────────────────────────────────────────────────────
+@router.get("/courses", response_model=CoursesListResponse)
+def list_courses(current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
+    """List only the courses owned by the signed-in teacher."""
+    courses = db.query(Course).filter(Course.teacher_id == current_user.id).order_by(Course.created_at.desc()).all()
+    return CoursesListResponse(
+        courses=[_serialize_course(c) for c in courses],
+        total=len(courses),
+    )
+
+
+@router.post("/courses", response_model=CourseResponse, status_code=status.HTTP_201_CREATED)
+def create_course(
+    course_data: CourseCreate,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Create a course owned by the signed-in teacher with a unique course code."""
+    name = (course_data.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Course name is required")
+
+    course = Course(
+        name=name,
+        description=(course_data.description or "").strip() or None,
+        short_name=(course_data.short_name or "").strip() or None,
+        course_code=_generate_course_code(db),
+        teacher_id=current_user.id,
+    )
+    db.add(course)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Could not generate a unique course code, please try again")
+    db.refresh(course)
+    return _serialize_course(course)
+
+@router.get("/courses/{course_id}", response_model=CourseResponse)
+def get_course(
+    course_id: int,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Course details for a course owned by the signed-in teacher."""
+    course = _get_owned_course(db, course_id, current_user)
+    return _serialize_course(course)
+
+@router.get("/courses/{course_id}/quizzes", response_model=CourseQuizListResponse)
+def list_course_quizzes(
+    course_id: int,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Only the quizzes assigned to this specific course.
+
+    Older quizzes created before courses existed have no course_id and are
+    intentionally not listed here; they stay visible in My Quizzes.
+    """
+    course = _get_owned_course(db, course_id, current_user)
+    quizzes = (
+        db.query(Quiz)
+        .filter(Quiz.course_id == course.id)
+        .order_by(Quiz.created_at.desc(), Quiz.id.desc())
+        .all()
+    )
+
+    items = []
+    for quiz in quizzes:
+        question_count = db.query(func.count(Question.id)).filter(Question.quiz_id == quiz.id).scalar() or 0
+        items.append({
+            "id": quiz.id,
+            "title": quiz.title,
+            "subject": quiz.subject,
+            "course_id": quiz.course_id,
+            "question_count": question_count,
+            "created_at": quiz.created_at.strftime("%Y-%m-%d") if quiz.created_at else "",
+            "is_published": bool(quiz.is_published),
+        })
+    return CourseQuizListResponse(quizzes=items, total=len(items))
+
+@router.get("/courses/{course_id}/students", response_model=CourseEnrollmentsListResponse)
+def list_course_students(
+    course_id: int,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Only the students enrolled in this specific course."""
+    course = _get_owned_course(db, course_id, current_user)
+    enrollments = (
+        db.query(CourseEnrollment)
+        .filter(CourseEnrollment.course_id == course.id)
+        .order_by(CourseEnrollment.joined_at.desc(), CourseEnrollment.id.desc())
+        .all()
+    )
+    students = [_serialize_enrollment(e) for e in enrollments]
+    return CourseEnrollmentsListResponse(students=students, total=len(students))
+
+@router.get("/courses/{course_id}/students/lookup", response_model=StudentLookupResponse)
+def lookup_course_student(
+    course_id: int,
+    student_id: str,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Find a registered student account by student ID (no enrollment yet)."""
+    course = _get_owned_course(db, course_id, current_user)
+    student = _find_student_by_code(db, student_id)
+    already_enrolled = db.query(CourseEnrollment).filter(
+        CourseEnrollment.course_id == course.id,
+        CourseEnrollment.student_id == student.id,
+    ).first() is not None
+    return StudentLookupResponse(
+        student_id=student.student_id or f"STU-{student.id:04d}",
+        full_name=student.full_name,
+        email=student.email,
+        already_enrolled=already_enrolled,
+    )
+
+@router.post("/courses/{course_id}/students", response_model=CourseEnrollmentItem, status_code=status.HTTP_201_CREATED)
+def enroll_course_student(
+    course_id: int,
+    enrollment_data: CourseEnrollmentCreate,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Enroll a registered student into one of the signed-in teacher's courses."""
+    course = _get_owned_course(db, course_id, current_user)
+    student = _find_student_by_code(db, enrollment_data.student_id)
+
+    duplicate = db.query(CourseEnrollment).filter(
+        CourseEnrollment.course_id == course.id,
+        CourseEnrollment.student_id == student.id,
+    ).first()
+    if duplicate:
+        raise HTTPException(status_code=409, detail="This student is already enrolled in this course.")
+
+    enrollment = CourseEnrollment(course_id=course.id, student_id=student.id)
+    db.add(enrollment)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This student is already enrolled in this course.")
+    db.refresh(enrollment)
+    return _serialize_enrollment(enrollment)
+
+@router.delete("/courses/{course_id}/students/{enrollment_id}")
+def remove_course_student(
+    course_id: int,
+    enrollment_id: int,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    """Remove only the course <-> student relationship.
+
+    The student account and any quiz attempts or results are left untouched.
+    """
+    course = _get_owned_course(db, course_id, current_user)
+    enrollment = db.query(CourseEnrollment).filter(
+        CourseEnrollment.id == enrollment_id,
+        CourseEnrollment.course_id == course.id,
+    ).first()
+    if not enrollment:
+        raise HTTPException(status_code=404, detail="This student is not enrolled in this course")
+
+    db.delete(enrollment)
+    db.commit()
+    return {"message": "Student removed from course successfully."}
 
 # PDF Upload and AI Processing
 @router.post("/upload-pdf")
@@ -215,7 +472,13 @@ def generate_ai_quiz(
     """Generate a quiz using appropriate AI based on file type."""
     
     file_id = quiz_data.file_id if hasattr(quiz_data, 'file_id') else None
-    
+
+    # When generating from inside a course, the teacher must own that course.
+    course_id = getattr(quiz_data, 'course_id', None)
+    course = None
+    if course_id is not None:
+        course = _get_owned_course(db, course_id, current_user)
+
     # Get content from file_id
     if not file_id:
         raise HTTPException(
@@ -249,6 +512,14 @@ def generate_ai_quiz(
                 detail="At least one question must be generated"
             )
     
+    # Monthly quiz-generation quota. Checked before any AI work so an
+    # over-quota teacher is rejected immediately instead of after a long
+    # generation. This check consumes nothing: usage is only ever counted from
+    # a Quiz row that exists because generation actually succeeded.
+    check_quota(db, current_user)
+    # Release the read transaction so no lock is held during generation.
+    db.commit()
+
     try:
         if question_format == "math":
             print(f"[DEBUG] Generating Math quiz from {file_type}. File: {file_info['filename']}")
@@ -292,12 +563,25 @@ def generate_ai_quiz(
             )
         
         marks = _quiz_marks_payload(quiz_data)
+
+        # Authoritative quota check: this is the point where usage is about to
+        # be consumed. The user's row is locked so two simultaneous requests
+        # cannot both pass, and the check shares the transaction that inserts
+        # the Quiz row below - so a request that fails here consumes nothing.
+        try:
+            lock_and_check_quota(db, current_user)
+        except HTTPException:
+            # Release the row lock taken by the check before surfacing the error.
+            db.rollback()
+            raise
+
         quiz = Quiz(
             title=quiz_data.title,
             description=quiz_data.description or f"AI-generated {quiz_data.difficulty} quiz",
             subject=quiz_data.subject,
             difficulty=quiz_data.difficulty,
             creator_id=current_user.id,
+            course_id=course.id if course else None,
             time_limit=quiz_data.time_limit,
             is_published=False,
             mcq_marks=marks["mcq_marks"],
@@ -375,6 +659,15 @@ def generate_ai_quiz(
 # Quiz CRUD
 @router.post("/quizzes", response_model=QuizResponse)
 def create_quiz(quiz_data: QuizCreate, current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
+    # Creating a quiz is also a quiz generation, so it draws from the same
+    # monthly quota. Enforced here as well so the AI route cannot be bypassed
+    # by calling this endpoint directly.
+    try:
+        lock_and_check_quota(db, current_user)
+    except HTTPException:
+        db.rollback()
+        raise
+
     marks = _quiz_marks_payload(quiz_data)
     quiz = Quiz(
         title=quiz_data.title,
@@ -438,6 +731,27 @@ def get_quiz(quiz_id: int, current_user: User = Depends(get_current_teacher), db
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     return quiz
+
+@router.patch("/quizzes/{quiz_id}/course", response_model=QuizResponse)
+def assign_quiz_course(
+    quiz_id: int,
+    payload: QuizCourseAssign,
+    current_user: User = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Assign an existing quiz to one of the teacher's own courses.
+
+    Quizzes created before courses existed have no course_id. They are never
+    guessed automatically - the teacher picks the course explicitly here.
+    Only course_id changes: questions, attempts and results are untouched.
+    """
+    quiz = _get_owned_quiz(db, quiz_id, current_user)
+    course = _get_owned_course(db, payload.course_id, current_user)
+
+    quiz.course_id = course.id
+    db.commit()
+    db.refresh(quiz)
+    return _serialize_quiz(quiz)
 
 @router.put("/quizzes/{quiz_id}", response_model=QuizResponse)
 def update_quiz(
@@ -535,47 +849,248 @@ def get_question_bank(
     return {"questions": questions}
 
 # Analytics
+# Pass mark used across QuizGenius (same rule as /student-results)
+PASS_PERCENTAGE = 50.0
+_ANALYTICS_PERIODS = {"7d": 7, "30d": 30, "all": None}
+
+
+def _attempt_percentage(attempt) -> Optional[float]:
+    """Percentage score of an attempt, or None when it cannot be calculated."""
+    if attempt.max_score is None or attempt.max_score <= 0:
+        return None
+    return round((attempt.score or 0) / attempt.max_score * 100, 1)
+
+
+def _parse_period_start(period: str, start_date: Optional[str], end_date: Optional[str]):
+    """Resolve the inclusive start datetime for the requested period."""
+    if start_date:
+        try:
+            return datetime.strptime(start_date, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="start_date must be YYYY-MM-DD")
+    days = _ANALYTICS_PERIODS.get(period)
+    if days is None:
+        return None
+    return datetime.utcnow() - timedelta(days=days)
+
+
+# Analytics: everything is derived from the signed-in teacher's own courses,
+# quizzes, enrollments and attempts. No value is estimated or hard-coded.
 @router.get("/analytics")
 def get_teacher_analytics(
     quiz_id: Optional[int] = None,
+    course_id: Optional[int] = None,
+    period: str = "30d",
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     current_user: User = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
-    base_query = db.query(Quiz).filter(Quiz.creator_id == current_user.id)
-    if quiz_id:
-        base_query = base_query.filter(Quiz.id == quiz_id)
+    if period not in _ANALYTICS_PERIODS:
+        raise HTTPException(status_code=400, detail="period must be one of 7d, 30d, all")
 
-    quizzes = base_query.all()
-    quiz_data = []
+    if course_id is not None:
+        # 404 for another teacher's course - never expose it.
+        _get_owned_course(db, course_id, current_user)
 
-    for quiz in quizzes:
-        attempts = db.query(QuizAttempt).filter(
-            QuizAttempt.quiz_id == quiz.id,
-            QuizAttempt.is_completed == True
-        ).all()
-        if attempts:
-            avg_score = sum(a.score or 0 for a in attempts) / len(attempts)
-        else:
-            avg_score = 0
+    period_start = _parse_period_start(period, start_date, end_date)
+    period_end: Optional[datetime] = None
+    if end_date:
+        try:
+            period_end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="end_date must be YYYY-MM-DD")
 
-        quiz_data.append({
-            "title": quiz.title,
-            "avg_score": round(avg_score, 1),
-            "attempts": len(attempts)
-        })
+    teacher_courses = db.query(Course).filter(Course.teacher_id == current_user.id).order_by(Course.name).all()
+    course_name_by_id = {course.id: course.name for course in teacher_courses}
 
-    difficulty_query = db.query(Question.difficulty, db.func.count(Question.id)).join(Quiz).filter(
+    # Quizzes in scope: owned by this teacher, optionally limited to one course.
+    quiz_query = db.query(Quiz).filter(Quiz.creator_id == current_user.id)
+    if course_id is not None:
+        quiz_query = quiz_query.filter(Quiz.course_id == course_id)
+    if quiz_id is not None:
+        quiz_query = quiz_query.filter(Quiz.id == quiz_id)
+    quizzes = quiz_query.order_by(Quiz.created_at.desc()).all()
+    quizzes_by_id = {quiz.id: quiz for quiz in quizzes}
+
+    # Enrolled students (optionally limited to the selected course).
+    enrollment_query = db.query(CourseEnrollment).join(Course).filter(
+        Course.teacher_id == current_user.id
+    )
+    if course_id is not None:
+        enrollment_query = enrollment_query.filter(CourseEnrollment.course_id == course_id)
+    enrollments = enrollment_query.all()
+    enrolled_course_by_student = {}
+    for enrollment in enrollments:
+        enrolled_course_by_student.setdefault(enrollment.student_id, set()).add(enrollment.course_id)
+    enrolled_student_ids = set(enrolled_course_by_student.keys())
+
+    attempt_query = db.query(QuizAttempt).join(Quiz, QuizAttempt.quiz_id == Quiz.id).filter(
         Quiz.creator_id == current_user.id
-    ).group_by(Question.difficulty).all()
+    )
+    if course_id is not None:
+        attempt_query = attempt_query.filter(Quiz.course_id == course_id)
+    if quiz_id is not None:
+        attempt_query = attempt_query.filter(Quiz.id == quiz_id)
+    if period_start is not None:
+        attempt_query = attempt_query.filter(QuizAttempt.started_at >= period_start)
+    if period_end is not None:
+        attempt_query = attempt_query.filter(QuizAttempt.started_at < period_end)
 
-    difficulty_data = [{"difficulty": d[0], "count": d[1]} for d in difficulty_query]
+    attempts = attempt_query.order_by(QuizAttempt.started_at).all()
+
+    total_attempts = len(attempts)
+    completed = [a for a in attempts if a.is_completed and _attempt_percentage(a) is not None]
+    completed_attempts = len(completed)
+
+    percentages = [p for p in (_attempt_percentage(a) for a in completed) if p is not None]
+    average_score = round(sum(percentages) / len(percentages), 1) if percentages else None
+    pass_rate = (
+        round(sum(1 for p in percentages if p >= PASS_PERCENTAGE) / len(percentages) * 100, 1)
+        if percentages else None
+    )
+
+    # Active students: enrolled students who actually attempted a quiz in range.
+    active_student_ids = {
+        attempt.student_id for attempt in attempts
+        if attempt.student_id in enrolled_student_ids
+    }
+
+    # Per-quiz performance from real attempts.
+    attempts_by_quiz = {}
+    for attempt in attempts:
+        attempts_by_quiz.setdefault(attempt.quiz_id, []).append(attempt)
+
+    quiz_performance = []
+    for quiz in quizzes:
+        quiz_attempts = attempts_by_quiz.get(quiz.id, [])
+        quiz_percentages = [
+            p for p in (_attempt_percentage(a) for a in quiz_attempts if a.is_completed)
+            if p is not None
+        ]
+        course_name = course_name_by_id.get(quiz.course_id) if quiz.course_id else None
+        entry = {
+            "quiz_id": quiz.id,
+            "title": quiz.title,
+            "course_name": course_name,
+            "attempts": len(quiz_attempts),
+            "completed_attempts": len(quiz_percentages),
+            "average_score": round(sum(quiz_percentages) / len(quiz_percentages), 1) if quiz_percentages else None,
+            "highest_score": max(quiz_percentages) if quiz_percentages else None,
+            "lowest_score": min(quiz_percentages) if quiz_percentages else None,
+            # kept for backwards compatibility with the previous response shape
+            "avg_score": round(sum(a.score or 0 for a in quiz_attempts if a.is_completed) / len(quiz_attempts), 1)
+            if quiz_attempts and any(a.is_completed for a in quiz_attempts) else 0,
+        }
+        quiz_performance.append(entry)
+
+    # Question difficulty is stored per question when quizzes are generated.
+    difficulty_rows = db.query(Question.difficulty, func.count(Question.id)).join(
+        Quiz, Question.quiz_id == Quiz.id
+    ).filter(Quiz.creator_id == current_user.id)
+    if course_id is not None:
+        difficulty_rows = difficulty_rows.filter(Quiz.course_id == course_id)
+    if quiz_id is not None:
+        difficulty_rows = difficulty_rows.filter(Quiz.id == quiz_id)
+    difficulty_data = [
+        {
+            "difficulty": (row[0].value if hasattr(row[0], "value") else (row[0] or "medium")).capitalize(),
+            "count": row[1],
+        }
+        for row in difficulty_rows.group_by(Question.difficulty).all()
+    ]
+
+    # Engagement over time: attempts bucketed per day (7d/30d) or per month (all).
+    bucket_counts = {}
+    bucket_students = {}
+    for attempt in attempts:
+        started_at = attempt.started_at
+        if started_at is None:
+            continue
+        bucket = started_at.strftime("%Y-%m-%d") if period in ("7d", "30d") else started_at.strftime("%Y-%m")
+        bucket_counts[bucket] = bucket_counts.get(bucket, 0) + 1
+        bucket_students.setdefault(bucket, set()).add(attempt.student_id)
+
+    engagement = []
+    if bucket_counts:
+        if period in ("7d", "30d"):
+            span_days = _ANALYTICS_PERIODS[period] or 30
+            today = datetime.utcnow().date()
+            for offset in range(span_days - 1, -1, -1):
+                day = today - timedelta(days=offset)
+                key = day.strftime("%Y-%m-%d")
+                engagement.append({
+                    "bucket": key,
+                    "label": day.strftime("%b %d"),
+                    "attempts": bucket_counts.get(key, 0),
+                    "students": len(bucket_students.get(key, set())),
+                })
+        else:
+            for key in sorted(bucket_counts.keys()):
+                year, month = key.split("-")
+                engagement.append({
+                    "bucket": key,
+                    "label": datetime.strptime(key, "%Y-%m").strftime("%b %Y"),
+                    "attempts": bucket_counts[key],
+                    "students": len(bucket_students.get(key)),
+                })
+
+    # Student performance: only students enrolled in this teacher's courses.
+    attempts_by_student = {}
+    for attempt in attempts:
+        if attempt.student_id not in enrolled_student_ids:
+            continue
+        attempts_by_student.setdefault(attempt.student_id, []).append(attempt)
+
+    student_performance = []
+    if attempts_by_student:
+        student_ids = list(attempts_by_student.keys())
+        student_rows = db.query(User).filter(User.id.in_(student_ids)).all()
+        students_by_id = {student.id: student for student in student_rows}
+        for student_id, student_attempts in attempts_by_student.items():
+            student = students_by_id.get(student_id)
+            if student is None:
+                continue
+            student_percentages = [
+                p for p in (_attempt_percentage(a) for a in student_attempts if a.is_completed)
+                if p is not None
+            ]
+            course_names = sorted(
+                course_name_by_id.get(course, "")
+                for course in enrolled_course_by_student.get(student_id, set())
+                if course_name_by_id.get(course)
+            )
+            student_performance.append({
+                "student_id": student_id,
+                "name": student.full_name,
+                "email": student.email,
+                "courses": course_names,
+                "quizzes_attempted": len({a.quiz_id for a in student_attempts}),
+                "average_score": round(sum(student_percentages) / len(student_percentages), 1)
+                if student_percentages else None,
+            })
+        student_performance.sort(key=lambda row: (row["average_score"] is None, -(row["average_score"] or 0)))
 
     return {
-        "quiz_performance": quiz_data,
+        "period": period,
+        "course_id": course_id,
+        "courses": [{"id": course.id, "name": course.name} for course in teacher_courses],
+        "totals": {
+            "total_attempts": total_attempts,
+            "completed_attempts": completed_attempts,
+            "average_score": average_score,
+            "pass_rate": pass_rate,
+            "pass_percentage": PASS_PERCENTAGE,
+            "active_students": len(active_student_ids),
+            "enrolled_students": len(enrolled_student_ids),
+            "total_quizzes": len(quizzes),
+            "total_courses": len(teacher_courses),
+        },
+        "quiz_performance": quiz_performance,
         "difficulty_distribution": difficulty_data,
-        "total_quizzes": len(quizzes)
+        "engagement": engagement,
+        "student_performance": student_performance,
+        "total_quizzes": len(quizzes),
     }
 
 # Student Results

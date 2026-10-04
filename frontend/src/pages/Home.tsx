@@ -1,7 +1,8 @@
-import React from 'react'
-import { Brain, FileText, Sparkles, BarChart3, Database, CheckCircle, ArrowRight, Zap, Users, Play, ShieldCheck } from 'lucide-react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Brain, FileText, Sparkles, BarChart3, Database, CheckCircle, ArrowRight, Zap, Users, Play, ShieldCheck, Check, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import PricingPlans from '../components/PricingPlans'
 
 export default function Home() {
@@ -45,6 +46,104 @@ export default function Home() {
     { num: 4, title: 'Students Attempt', desc: 'Share the quiz and track performance.', icon: <Users className="w-6 h-6" /> },
   ]
 
+  const demoAnswers = [
+    { id: 'a', letter: 'A', text: 'Generate AI-powered quizzes from learning material', correct: true },
+    { id: 'b', letter: 'B', text: 'Edit videos automatically', correct: false },
+    { id: 'c', letter: 'C', text: 'Build mobile games', correct: false },
+    { id: 'd', letter: 'D', text: 'Create social media advertisements', correct: false },
+  ]
+
+  const [showDemo, setShowDemo] = useState(false)
+  const [demoChoice, setDemoChoice] = useState<string | null>(null)
+  const [demoAnchor, setDemoAnchor] = useState<{ top: number; left: number } | null>(null)
+  const demoButtonRef = useRef<HTMLButtonElement>(null)
+  const demoPanelRef = useRef<HTMLDivElement>(null)
+
+  const demoAnswered = demoChoice !== null
+  const demoIsCorrect = demoAnswers.some((answer) => answer.id === demoChoice && answer.correct)
+
+  const openDemo = () => {
+    const rect = demoButtonRef.current?.getBoundingClientRect()
+    setDemoAnchor(rect ? { top: rect.bottom + 14, left: rect.left } : null)
+    setShowDemo(true)
+  }
+
+  const closeDemo = () => {
+    setShowDemo(false)
+    setDemoChoice(null)
+  }
+
+  const handleDemoAnswer = (id: string) => {
+    if (demoAnswered) return
+    setDemoChoice(id)
+  }
+
+  const resetDemo = () => {
+    setDemoChoice(null)
+  }
+
+  // Keep the demo anchored to the button without covering the viewport
+  useLayoutEffect(() => {
+    if (!showDemo) return
+
+    const place = () => {
+      const button = demoButtonRef.current
+      const panel = demoPanelRef.current
+      if (!button || !panel) return
+
+      const rect = button.getBoundingClientRect()
+      const viewportWidth = window.innerWidth
+      const viewportHeight = window.innerHeight
+      const edge = 16
+      const gap = 14
+      const width = Math.min(400, viewportWidth - edge * 2)
+      const height = panel.offsetHeight
+
+      const left = Math.max(edge, Math.min(rect.left, viewportWidth - width - edge))
+      const roomBelow = viewportHeight - rect.bottom - gap - edge
+      const roomAbove = rect.top - gap - edge
+      const placeBelow = height <= roomBelow || roomBelow >= roomAbove
+
+      panel.style.width = `${width}px`
+      panel.style.left = `${left}px`
+      panel.style.top = placeBelow
+        ? `${rect.bottom + gap}px`
+        : `${Math.max(edge, rect.top - height - gap)}px`
+      panel.style.maxHeight = `${Math.max(200, placeBelow ? roomBelow : roomAbove)}px`
+    }
+
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [showDemo, demoAnswered])
+
+  useEffect(() => {
+    if (!showDemo) return
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      const insideButton = demoButtonRef.current?.contains(target)
+      const insidePanel = demoPanelRef.current?.contains(target)
+      if (!insideButton && !insidePanel) closeDemo()
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeDemo()
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [showDemo])
+
+
   return (
     <div className="overflow-hidden">
       <section className="relative overflow-hidden" style={{ background: '#0A0A0F' }}>
@@ -56,7 +155,7 @@ export default function Home() {
         <div className="hero-orb hero-orb-2" aria-hidden="true" />
         <div className="hero-orb hero-orb-3" aria-hidden="true" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-4 pb-20">
           <div className="grid lg:grid-cols-2 gap-20 items-center">
             {/* Left Content */}
             <motion.div
@@ -100,11 +199,147 @@ export default function Home() {
                   Start Free
                   <ArrowRight className="w-5 h-5" />
                 </Link>
-                <button className="hero-cta-secondary">
-                  <Play className="w-5 h-5" />
-                  Watch Demo
-                </button>
+
+                <div className="relative w-full sm:w-auto">
+                  <button
+                    ref={demoButtonRef}
+                    type="button"
+                    onClick={() => showDemo ? closeDemo() : openDemo()}
+                    aria-expanded={showDemo}
+                    className="hero-cta-secondary w-full sm:w-auto"
+                  >
+                    <Play className="w-5 h-5" />
+                    Watch Demo
+                  </button>
+                </div>
               </div>
+
+              {createPortal(
+                <AnimatePresence>
+                  {showDemo && (
+                    <motion.div
+                      key="demo-popover"
+                      ref={demoPanelRef}
+                      role="dialog"
+                      aria-label="QuizGenius live quiz demo"
+                      initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                      transition={{ duration: 0.18, ease: 'easeOut' }}
+                      className="demo-popover"
+                      style={{
+                        top: demoAnchor?.top ?? 0,
+                        left: demoAnchor?.left ?? 0,
+                        visibility: demoAnchor ? 'visible' : 'hidden',
+                      }}
+                    >
+                      <div className="relative flex items-start justify-between gap-3">
+                        <span className="demo-popover-label">LIVE QUIZ DEMO</span>
+                        <button
+                          type="button"
+                          onClick={closeDemo}
+                          aria-label="Close quiz demo"
+                          className="demo-popover-close"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <p className="relative mt-3 text-xs font-medium text-[#64748B]">Question 1 of 1</p>
+                      <p className="relative mt-1.5 text-[15px] font-semibold leading-snug text-white">
+                        What is the main purpose of QuizGenius?
+                      </p>
+
+                      <div className="relative mt-3 space-y-2">
+                        {demoAnswers.map((answer) => {
+                          const isSelected = demoChoice === answer.id
+                          const isRevealed = demoAnswered && !isSelected && answer.correct
+                          const stateClass = isSelected
+                            ? (answer.correct ? 'is-correct' : 'is-wrong')
+                            : (isRevealed ? 'is-reveal' : '')
+
+                          return (
+                            <button
+                              key={answer.id}
+                              type="button"
+                              onClick={() => handleDemoAnswer(answer.id)}
+                              className={`demo-answer ${stateClass}`}
+                            >
+                              <span className="demo-answer-letter">{answer.letter}</span>
+                              <span className="demo-answer-text">{answer.text}</span>
+                              {(isSelected || isRevealed) && (
+                                <motion.span
+                                  initial={{ opacity: 0, scale: 0.6 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                                  className="demo-answer-icon"
+                                >
+                                  {answer.correct
+                                    ? <Check className="w-3 h-3" />
+                                    : <X className="w-3 h-3" />}
+                                </motion.span>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <AnimatePresence>
+                        {demoAnswered && (
+                          <motion.div
+                            key="demo-feedback"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 6 }}
+                            transition={{ duration: 0.2, ease: 'easeOut' }}
+                            className={`demo-feedback ${demoIsCorrect ? 'is-correct' : 'is-wrong'}`}
+                          >
+                            <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                              <motion.span
+                                initial={{ scale: 0.6, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ duration: 0.25, ease: 'easeOut' }}
+                                className="demo-feedback-icon"
+                              >
+                                {demoIsCorrect
+                                  ? <Check className="w-3.5 h-3.5" />
+                                  : <X className="w-3.5 h-3.5" />}
+                              </motion.span>
+                              {demoIsCorrect
+                                ? '🎉 Correct! Great job.'
+                                : 'Not quite — give it another try!'}
+                            </p>
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#94A3B8]">
+                              {demoIsCorrect
+                                ? 'QuizGenius can turn your learning material into interactive quizzes in seconds.'
+                                : 'Almost! The correct answer is highlighted above.'}
+                            </p>
+
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={resetDemo}
+                                className="demo-reset-btn"
+                              >
+                                Try Again
+                              </button>
+                              <Link
+                                to="/register"
+                                onClick={closeDemo}
+                                className="demo-cta-btn"
+                              >
+                                Create Your Own Quiz
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  )}
+                </AnimatePresence>,
+                document.body,
+              )}
 
               {/* Trust Indicators */}
               <motion.div

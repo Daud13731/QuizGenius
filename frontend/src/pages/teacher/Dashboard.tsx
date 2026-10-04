@@ -1,14 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
-import { BarChart3, FileText, LayoutDashboard, Settings, TrendingUp, Upload, Users, LogOut, ChevronLeft, ChevronRight, Clock, Activity, UserCircle, Search, Download, Eye, X } from 'lucide-react'
+import { FileText, Users, Search, Download, Eye, X, BookOpen } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useAuth } from '../../contexts/AuthContext'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { api } from '../../utils/api'
+import { CourseSection, useCourses } from '../../components/teacher/CourseManager'
+import TeacherSidebar, { teacherNavIdForPath } from '../../components/teacher/TeacherSidebar'
 
 export default function TeacherDashboard() {
-  const [isCollapsed, setIsCollapsed] = useState(false)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [results, setResults] = useState<any[]>([])
   const [quizzes, setQuizzes] = useState<any[]>([])
@@ -19,18 +18,10 @@ export default function TeacherDashboard() {
   const [passFilter, setPassFilter] = useState<'all' | 'pass' | 'fail'>('all')
   const [selectedAttempt, setSelectedAttempt] = useState<any>(null)
   const [showDetail, setShowDetail] = useState(false)
+  const [metrics, setMetrics] = useState({ total_courses: 0, total_quizzes: 0, active_students: 0 })
+  const { courses, loading: coursesLoading, loadError: coursesError } = useCourses()
   const { user } = useAuth()
   const location = useLocation()
-
-  const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" />, path: '/teacher/dashboard' },
-    { id: 'upload', label: 'Upload PDF', icon: <Upload className="w-5 h-5" />, path: '/teacher/upload' },
-    { id: 'quizzes', label: 'My Quizzes', icon: <FileText className="w-5 h-5" />, path: '/teacher/quizzes' },
-    { id: 'students', label: 'Students', icon: <Users className="w-5 h-5" />, path: '/teacher/students' },
-    { id: 'results', label: 'Student Results', icon: <UserCircle className="w-5 h-5" />, path: '/teacher/results' },
-    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-5 h-5" />, path: '/teacher/analytics' },
-    { id: 'settings', label: 'Settings', icon: <Settings className="w-5 h-5" />, path: '/teacher/settings' },
-  ]
 
   const getGreeting = () => {
     const hour = new Date().getHours()
@@ -93,7 +84,7 @@ export default function TeacherDashboard() {
 
   useEffect(() => {
     const path = location.pathname.split('/')[2]
-    if (path && menuItems.some(item => item.id === path)) {
+    if (path && teacherNavIdForPath(location.pathname)) {
       setActiveTab(path)
     }
   }, [location.pathname])
@@ -120,97 +111,29 @@ export default function TeacherDashboard() {
 
   const selectedQuiz = quizzes.find(q => q.id === selectedQuizId)
 
-  const metrics = {
-    totalQuizzes: 24,
-    activeStudents: 156,
-    avgScore: 78.5,
-    pendingReviews: 3,
-  }
+  const fetchMetrics = useCallback(async () => {
+    try {
+      const response = await api.get('/teacher/dashboard/metrics')
+      setMetrics({
+        total_courses: response.data.total_courses ?? 0,
+        total_quizzes: response.data.total_quizzes ?? 0,
+        active_students: response.data.active_students ?? 0,
+      })
+    } catch (error) {
+      console.error('Failed to fetch dashboard metrics:', error)
+    }
+  }, [])
 
-  const activityData = [
-    { day: 'Mon', attempts: 12 },
-    { day: 'Tue', attempts: 19 },
-    { day: 'Wed', attempts: 15 },
-    { day: 'Thu', attempts: 22 },
-    { day: 'Fri', attempts: 18 },
-    { day: 'Sat', attempts: 8 },
-    { day: 'Sun', attempts: 5 },
-  ]
-
-  const recentActivity = [
-    { action: 'Quiz completed', target: 'Biology Midterm', time: '2 min ago' },
-    { action: 'New attempt', target: 'Chemistry Basics', time: '15 min ago' },
-    { action: 'Quiz published', target: 'Physics 101', time: '1 hour ago' },
-    { action: 'Student enrolled', target: 'Math Success', time: '3 hours ago' },
-    { action: 'Quiz created', target: 'History Quiz #4', time: '5 hours ago' },
-  ]
+  useEffect(() => {
+    fetchMetrics()
+  }, [fetchMetrics])
 
   return (
     <div className="min-h-screen flex" style={{ background: '#0A0A0F' }}>
-      {/* Sidebar */}
-      <aside
-        className={`${
-          isCollapsed ? 'w-20' : 'w-60'
-        } sidebar-premium transition-all duration-300 hidden md:flex flex-col relative z-10`}
-      >
-        <div className="p-6 flex items-center justify-between">
-          {!isCollapsed && (
-            <div className="flex items-center space-x-2">
-              <div className="w-10 h-10 bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <FileText className="w-6 h-6 text-white" />
-              </div>
-              <span className="text-xl font-bold bg-gradient-to-r from-[#6366F1] to-cyan-400 bg-clip-text text-transparent">QuizGenius</span>
-            </div>
-          )}
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors text-[#64748B] hover:text-white"
-          >
-            {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
-          </button>
-        </div>
+      <TeacherSidebar />
 
-        <nav className="flex-1 px-4 py-6 space-y-2">
-          {menuItems.map((item) => (
-            <Link
-              key={item.id}
-              to={item.path}
-              className={`sidebar-item ${activeTab === item.id ? 'active' : ''}`}
-            >
-              {item.icon}
-              {!isCollapsed && <span className="font-medium">{item.label}</span>}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-white/6">
-          <div className="flex items-center space-x-3 p-3 bg-[#111118] rounded-xl">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] rounded-full flex items-center justify-center text-white font-semibold">
-              {user?.full_name?.charAt(0) || 'T'}
-            </div>
-            {!isCollapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white truncate">
-                  {user?.full_name || 'Teacher'}
-                </p>
-                <p className="text-xs text-[#64748B] truncate">Teacher</p>
-              </div>
-            )}
-            <button
-              onClick={() => {
-                // Logout handled elsewhere
-              }}
-              className="p-2 hover:bg-white/5 rounded-lg transition-colors text-[#64748B] hover:text-white"
-              title="Logout"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <main className={`flex-1 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'} pt-0`}>
-        <div className="p-6 md:p-8" style={{ background: '#0A0A0F' }}>
+      <main className="flex-1 md:ml-64 pt-0">
+        <div className="p-6 md:px-4 md:py-8" style={{ background: '#0A0A0F' }}>
           {/* Welcome */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -221,17 +144,16 @@ export default function TeacherDashboard() {
               {getGreeting()}, {user?.full_name?.split(' ')[0] || 'Teacher'}
             </h1>
             <p className="text-[#94A3B8] mt-1">
-              Here's what's happening with your quizzes today.
+              Manage your courses, students and quizzes from one place.
             </p>
           </motion.div>
 
           {/* Metrics Grid */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            {[  
-              { label: 'Total Quizzes', value: metrics.totalQuizzes, icon: <FileText className="w-5 h-5" />, color: 'text-[#818CF8]' },
-              { label: 'Active Students', value: metrics.activeStudents, icon: <Users className="w-5 h-5" />, color: 'text-[#10B981]' },
-              { label: 'Avg Score This Week', value: `${metrics.avgScore}%`, icon: <TrendingUp className="w-5 h-5" />, color: 'text-[#8B5CF6]' },
-              { label: 'Pending Reviews', value: metrics.pendingReviews, icon: <Clock className="w-5 h-5" />, color: 'text-[#F59E0B]' },
+          <div className="grid sm:grid-cols-3 gap-6 mb-8">
+            {[
+              { label: 'Total Courses', value: metrics.total_courses, icon: <BookOpen className="w-5 h-5" />, color: 'text-[#818CF8]' },
+              { label: 'Total Students', value: metrics.active_students, icon: <Users className="w-5 h-5" />, color: 'text-[#10B981]' },
+              { label: 'Total Quizzes', value: metrics.total_quizzes, icon: <FileText className="w-5 h-5" />, color: 'text-[#8B5CF6]' },
             ].map((metric, idx) => (
               <motion.div
                 key={idx}
@@ -249,69 +171,15 @@ export default function TeacherDashboard() {
             ))}
           </div>
 
-          {/* Charts & Activity */}
+          {/* Courses */}
           {activeTab === 'dashboard' && (
-            <>
-              {/* Charts & Activity */}
-              <div className="grid lg:grid-cols-2 gap-8">
-                {/* Activity Chart */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  className="glass-card p-6"
-                >
-                  <h2 className="text-xl font-bold text-white mb-6">Quiz Attempts (Last 7 Days)</h2>
-                  <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={activityData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                        <XAxis dataKey="day" stroke="#64748B" />
-                        <YAxis stroke="#64748B" />
-                        <Tooltip
-                          contentStyle={{ backgroundColor: '#111118', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px' }}
-                          labelStyle={{ color: '#F8FAFC' }}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="attempts"
-                          stroke="#6366F1"
-                          strokeWidth={3}
-                          dot={{ fill: '#6366F1', r: 6 }}
-                          activeDot={{ r: 8 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </motion.div>
-
-                {/* Recent Activity */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.1 }}
-                  className="glass-card p-6"
-                >
-                  <h2 className="text-xl font-bold text-white mb-6">Recent Activity</h2>
-                  <div className="space-y-4">
-                    {recentActivity.map((activity, idx) => (
-                      <div key={idx} className="flex items-center space-x-4 py-3 border-b border-white/8 last:border-0">
-                        <div className="w-10 h-10 bg-[#6366F1]/20 rounded-full flex items-center justify-center">
-                          <Activity className="w-5 h-5 text-[#818CF8]" />
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-white">
-                            {activity.action}: <span className="text-[#818CF8]">{activity.target}</span>
-                          </p>
-                          <p className="text-xs text-[#64748B]">{activity.time}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
-              </div>
-            </>
+            <CourseSection
+              courses={courses}
+              loading={coursesLoading}
+              loadError={coursesError}
+              showOpenAction
+              showCreateAction={false}
+            />
           )}
 
           {activeTab === 'results' && (

@@ -13,6 +13,18 @@ export function getApiUrl(path: string): string {
   return `${API_BASE}${path}`
 }
 
+/**
+ * The token a request will actually be sent with.
+ *
+ * The request interceptor below reads the token from localStorage for every
+ * call, so this is the single source of truth for "which account is signed in".
+ * Code that must not mix accounts (e.g. the profile-photo cache) compares this
+ * value before and after a request instead of trusting component state.
+ */
+export function getSessionToken(): string | null {
+  return localStorage.getItem('token')
+}
+
 // Request interceptor
 api.interceptors.request.use(
   (config) => {

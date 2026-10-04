@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db, engine
-from app.routes import auth, teacher, student, public
+from app.routes import auth, teacher, student, public, subscription
 import os
 
 # Create tables on startup
@@ -30,6 +30,7 @@ app.include_router(auth.router)
 app.include_router(teacher.router)
 app.include_router(student.router)
 app.include_router(public.router)
+app.include_router(subscription.router)
 
 @app.get("/")
 def read_root():

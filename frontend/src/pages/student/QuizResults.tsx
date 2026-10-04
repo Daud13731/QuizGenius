@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react'
-import { Link, useParams, useLocation } from 'react-router-dom'
-import { RotateCcw, Home, CheckCircle, XCircle, BookOpen, Lightbulb, Target } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { Home, CheckCircle, XCircle, BookOpen, Lightbulb, Target } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { api } from '../../utils/api'
 
 export default function QuizResults() {
-  const { id } = useParams()
   const location = useLocation()
   const [results, setResults] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -167,7 +166,7 @@ export default function QuizResults() {
                 </div>
 
                 {/* Question Text */}
-                <p className="text-slate-200 text-lg mb-6 leading-relaxed font-medium">{q.text}</p>
+                 <p className="text-slate-200 text-lg mb-6 leading-relaxed font-medium break-words">{q.text}</p>
 
                 {/* MCQ or True/False Questions */}
                 {(q.question_type === 'mcq' || q.question_type === 'true_false') && q.options && q.options.length > 0 && (
@@ -206,7 +205,7 @@ export default function QuizResults() {
                           }`}>
                             {optionLetter}
                           </div>
-                          <span className="flex-1 text-[15px] leading-relaxed">{option}</span>
+                          <span className="flex-1 text-[15px] leading-relaxed min-w-0 break-words">{option}</span>
                           {icon}
                         </div>
                       )
@@ -247,7 +246,7 @@ export default function QuizResults() {
                           <Lightbulb className="w-4 h-4" />
                           How to Improve
                         </p>
-                        <p className="text-amber-200 text-[15px] leading-relaxed">{q.feedback}</p>
+                         <p className="text-amber-200 text-[15px] leading-relaxed break-words">{q.feedback}</p>
                       </div>
                     )}
                   </div>
@@ -257,7 +256,7 @@ export default function QuizResults() {
                 {q.explanation && (q.question_type === 'mcq' || q.question_type === 'true_false') && (
                   <div className="mt-4 p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
                     <p className="text-sm font-bold text-indigo-400 mb-1">Explanation</p>
-                    <p className="text-indigo-300 text-sm">{q.explanation}</p>
+                         <p className="text-indigo-300 text-sm break-words">{q.explanation}</p>
                   </div>
                 )}
 
@@ -298,13 +297,13 @@ export default function QuizResults() {
                               )}
                             </div>
                             <div className="flex-1">
-                              <p className="text-white font-medium text-sm mb-1">
+                              <p className="text-white font-medium text-sm mb-1 break-words">
                                 Step {step.step_number}: {step.instruction}
                               </p>
                             </div>
                           </div>
                           
-                          <div className="space-y-2 ml-11">
+                           <div className="space-y-2 ml-8 sm:ml-11">
                             {step.options.map((opt: string, optIdx: number) => {
                               const optionLetter = String.fromCharCode(65 + optIdx)
                               const isStudentAnswer = studentStepAnswer === opt
@@ -334,7 +333,7 @@ export default function QuizResults() {
                                   }`}>
                                     {optionLetter}
                                   </span>
-                                  <span className="flex-1 text-sm">{opt}</span>
+                                   <span className="flex-1 text-sm min-w-0 break-words">{opt}</span>
                                 </div>
                               )
                             })}
@@ -369,17 +368,10 @@ export default function QuizResults() {
         </div>
 
         {/* Actions */}
-        <div className="flex flex-col sm:flex-row justify-center gap-4">
-          <Link
-            to={`/quiz/${id}`}
-            className="flex items-center justify-center px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-indigo-600/20"
-          >
-            <RotateCcw className="w-5 h-5 mr-2" />
-            Retry Quiz
-          </Link>
+        <div className="flex justify-center">
           <Link
             to="/student/dashboard"
-            className="flex items-center justify-center px-8 py-4 border-2 border-slate-600 text-slate-300 hover:bg-slate-800 font-semibold rounded-xl transition-all"
+            className="flex items-center justify-center px-8 py-4 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:brightness-110 text-white font-semibold rounded-xl transition-all shadow-lg shadow-indigo-500/25"
           >
             <Home className="w-5 h-5 mr-2" />
             Back to Dashboard

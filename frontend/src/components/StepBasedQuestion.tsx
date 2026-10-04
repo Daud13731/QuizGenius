@@ -138,7 +138,7 @@ export default function StepBasedQuestion({ question, onComplete }: StepBasedQue
       {/* Question Text */}
       <div className="text-center">
         <p className="text-white/50 text-sm mb-2">Step {currentStep + 1} of {totalSteps}</p>
-        <h3 className="text-xl font-bold text-white leading-relaxed">
+        <h3 className="text-xl font-bold text-white leading-relaxed break-words">
           {question.text}
         </h3>
       </div>
@@ -158,7 +158,7 @@ export default function StepBasedQuestion({ question, onComplete }: StepBasedQue
               <div className="w-8 h-8 rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-white text-sm font-bold">
                 {currentStep + 1}
               </div>
-              <p className="text-white font-medium">{currentStepData.instruction}</p>
+              <p className="text-white font-medium break-words">{currentStepData.instruction}</p>
             </div>
           </div>
 
@@ -198,7 +198,7 @@ export default function StepBasedQuestion({ question, onComplete }: StepBasedQue
                     >
                       {optionLetter}
                     </div>
-                    <span className="text-white text-sm leading-relaxed flex-1">
+                    <span className="text-white text-sm leading-relaxed flex-1 min-w-0 break-words">
                       {option}
                     </span>
                     {feedback.show && isSelected && (

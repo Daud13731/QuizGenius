@@ -3,6 +3,8 @@ import { Check, X } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import PaymentPopup from './PaymentPopup'
+import PlanPeriodToggle from './PlanPeriodToggle'
+import { PLANS } from '../config/plans'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function PricingPlans() {
@@ -12,61 +14,7 @@ export default function PricingPlans() {
   const [showPaymentPopup, setShowPaymentPopup] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<{ name: string; amount: number } | null>(null)
 
-  const plans = [
-    {
-      name: 'FREE',
-      monthlyPrice: 0,
-      annualPrice: 0,
-      description: 'Perfect for trying out QuizGenius',
-      features: [
-        { text: '3 PDFs per month', included: true },
-        { text: 'Up to 10 questions per quiz', included: true },
-        { text: 'Basic analytics', included: true },
-        { text: 'Email support', included: true },
-      ],
-      notIncluded: [
-        'Advanced analytics',
-        'Question bank',
-        'Priority support',
-        'Unlimited quizzes',
-      ],
-      cta: 'Get Started',
-      popular: false,
-    },
-    {
-      name: 'PRO',
-      monthlyPrice: 3000,
-      annualPrice: 2400,
-      description: 'For individual teachers who need more power',
-      features: [
-        { text: 'Unlimited PDF uploads', included: true },
-        { text: 'Up to 50 questions per quiz', included: true },
-        { text: 'Advanced analytics dashboard', included: true },
-        { text: 'Question bank', included: true },
-        { text: 'Priority support', included: true },
-        { text: 'Custom branding', included: true },
-      ],
-      cta: 'Start Pro Trial',
-      popular: true,
-    },
-    {
-      name: 'INSTITUTION',
-      monthlyPrice: 10000,
-      annualPrice: 8000,
-      description: 'For schools and universities',
-      features: [
-        { text: 'Everything in Pro, unlimited', included: true },
-        { text: 'Up to 20 teacher accounts', included: true },
-        { text: 'Custom branding & domain', included: true },
-        { text: 'API access', included: true },
-        { text: 'Dedicated support', included: true },
-        { text: 'SSO integration', included: true },
-        { text: 'White-label options', included: true },
-      ],
-      cta: 'Contact Sales',
-      popular: false,
-    },
-  ]
+  const plans = PLANS
 
   const handlePlanClick = (plan: typeof plans[0]) => {
     if (plan.monthlyPrice === 0) {
@@ -76,7 +24,7 @@ export default function PricingPlans() {
         navigate('/register')
       }
     } else {
-      const amount = isAnnual ? plan.annualPrice : plan.monthlyPrice
+      const amount = isAnnual ? plan.annualTotal : plan.monthlyPrice
       setSelectedPlan({ name: plan.name, amount })
       setShowPaymentPopup(true)
     }
@@ -119,43 +67,9 @@ export default function PricingPlans() {
             </p>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1 }}
-            className="flex items-center justify-center space-x-4 mb-16"
-          >
-            <span className={`text-sm font-medium ${!isAnnual ? 'text-white' : 'text-[#64748B]'}`}>
-              Monthly
-            </span>
-            <button
-              onClick={() => setIsAnnual(!isAnnual)}
-              className={`relative w-14 h-7 rounded-full transition-all duration-300 focus:outline-none ${
-                isAnnual 
-                  ? 'bg-gradient-to-r from-[#6366F1] to-[#06B6D4]' 
-                  : 'bg-white/10'
-              }`}
-            >
-              <motion.div
-                animate={{ x: isAnnual ? 28 : 0 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                className="absolute top-1 w-5 h-5 bg-white rounded-full shadow-md"
-              />
-            </button>
-            <span className={`text-sm font-medium ${isAnnual ? 'text-white' : 'text-[#64748B]'}`}>
-              Annual
-            </span>
-            {isAnnual && (
-              <motion.span
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="bg-white/10 text-cyan-400 px-3 py-1 rounded-full text-xs font-semibold border border-cyan-400/20"
-              >
-                Save 20%
-              </motion.span>
-            )}
-          </motion.div>
+          <div className="mb-16">
+            <PlanPeriodToggle isAnnual={isAnnual} onToggle={() => setIsAnnual(!isAnnual)} />
+          </div>
 
           <div className="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto">
             {plans.map((plan, idx) => (
@@ -202,14 +116,19 @@ export default function PricingPlans() {
                       <span className={`text-5xl font-extrabold ${
                         plan.popular ? 'bg-gradient-to-r from-[#6366F1] to-cyan-400 bg-clip-text text-transparent' : 'text-white'
                       }`}>
-                        Rs.{isAnnual ? plan.annualPrice : plan.monthlyPrice}
+                        Rs. {(isAnnual ? plan.annualPrice : plan.monthlyPrice).toLocaleString()}
                       </span>
                       {plan.monthlyPrice > 0 && (
                         <span className="text-[#64748B] ml-2 text-base">/month</span>
                       )}
                     </div>
                     {isAnnual && plan.monthlyPrice > 0 && (
-                      <p className="text-xs text-[#64748B] mt-2">billed annually</p>
+                      <>
+                        <p className="text-xs text-[#64748B] mt-2">billed annually</p>
+                        <p className="text-xs text-[#64748B]/70 mt-1">
+                          Rs. {plan.annualTotal.toLocaleString()} billed yearly
+                        </p>
+                      </>
                     )}
                   </div>
 

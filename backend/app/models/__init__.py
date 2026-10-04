@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Enum, Float
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Enum, Float, UniqueConstraint, LargeBinary
 from sqlalchemy.orm import relationship
 import datetime
 import enum
@@ -38,9 +38,32 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
+    # Profile photo: one optimized image per user, stored in the database so it
+    # survives logout, browser restarts and deployments (no local disk state).
+    profile_picture = Column(LargeBinary, nullable=True)
+    profile_picture_mime = Column(String(50), nullable=True)
+    profile_picture_updated_at = Column(DateTime, nullable=True)
+
+    # Saved quiz-generation defaults (used as the starting values in the generator)
+    default_num_mcq = Column(Integer, nullable=True)
+    default_num_short = Column(Integer, nullable=True)
+    default_num_long = Column(Integer, nullable=True)
+    default_difficulty = Column(String(20), nullable=True)
+    default_time_limit = Column(Integer, nullable=True)
+
+    # Subscription plan: 'free' | 'pro' | 'institution'.
+    # Nullable on purpose - accounts that predate plans have no stored value
+    # and are treated as FREE (see app/plans.py). Never null out a user row.
+    subscription_plan = Column(String(20), nullable=True, index=True)
+
+    @property
+    def has_profile_picture(self) -> bool:
+        return bool(self.profile_picture)
+
     # Relationships
     quizzes_created = relationship("Quiz", back_populates="creator", foreign_keys="Quiz.creator_id")
     quiz_attempts = relationship("QuizAttempt", back_populates="student")
+    course_enrollments = relationship("CourseEnrollment", back_populates="student")
 
 class Quiz(Base):
     __tablename__ = "quizzes"
@@ -52,6 +75,9 @@ class Quiz(Base):
     difficulty = Column(Enum(Difficulty), default=Difficulty.MEDIUM)
     questions = relationship("Question", back_populates="quiz", cascade="all, delete-orphan")
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # Optional: a quiz created inside a course belongs to that course.
+    # Older quizzes stay unassigned (NULL) instead of being guessed.
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     time_limit = Column(Integer, nullable=True)  # in minutes
     is_published = Column(Boolean, default=False)
@@ -63,6 +89,7 @@ class Quiz(Base):
 
     # Relationships
     creator = relationship("User", back_populates="quizzes_created", foreign_keys=[creator_id])
+    course = relationship("Course", back_populates="quizzes")
     attempts = relationship("QuizAttempt", back_populates="quiz", cascade="all, delete-orphan")
 
     def get_marks_for_type(self, question_type):
@@ -134,3 +161,72 @@ class StudentAnswer(Base):
     # Relationships
     attempt = relationship("QuizAttempt", back_populates="answers")
     question = relationship("Question", back_populates="student_answers")
+
+
+class UsagePeriodReset(Base):
+    """A recorded quota reset for one user in one billing period.
+
+    Monthly usage is normally derived from real rows, so there is no counter to
+    zero out. This ledger is how usage gets cleared without destroying anything:
+    the quizzes, attempts and results behind the used units stay exactly where
+    they are, and the units are forgiven by subtracting them at read time.
+
+    It is matched on the exact period start, so a row applies to the period it
+    was recorded for and expires by itself when the month rolls over. It can
+    never leak into another period or another user.
+    """
+
+    __tablename__ = "usage_period_resets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "period_start", name="uq_usage_period_resets_user_period"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # First instant of the billing period this reset applies to (UTC).
+    period_start = Column(DateTime, nullable=False, index=True)
+    # Units forgiven for that period, subtracted from the derived count.
+    used_offset = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    # Why the reset was applied. Audit trail for a manual team action.
+    note = Column(String(200), nullable=True)
+
+
+class Course(Base):
+    __tablename__ = "courses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    short_name = Column(String, nullable=True)
+    course_code = Column(String(16), unique=True, index=True, nullable=False)
+    teacher_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    # Relationships
+    teacher = relationship("User")
+    enrollments = relationship("CourseEnrollment", back_populates="course", cascade="all, delete-orphan")
+    quizzes = relationship("Quiz", back_populates="course")
+
+
+class CourseEnrollment(Base):
+    """Course <-> Student enrollment.
+
+    A student is enrolled in one specific course, so a student can appear in
+    several courses (including courses owned by different teachers) but never
+    twice in the same course.
+    """
+
+    __tablename__ = "course_enrollments"
+    __table_args__ = (
+        UniqueConstraint("course_id", "student_id", name="uq_course_enrollments_course_student"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    joined_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    # Relationships
+    course = relationship("Course", back_populates="enrollments")
+    student = relationship("User", back_populates="course_enrollments")

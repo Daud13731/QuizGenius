@@ -20,3 +20,6 @@ build/
 
 *.log
 backend/uploads/
+
+# Local credentials export (contains plaintext temporary passwords)
+student_credentials.csv

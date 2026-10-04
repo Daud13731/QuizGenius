@@ -2,6 +2,8 @@ import { useState, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { UserPlus, Mail, Lock, Eye, EyeOff, Sparkles, X } from 'lucide-react'
 import { getApiUrl } from '../utils/api'
+import AuthBackdrop from '../components/AuthBackdrop'
+import { MOBILE_NOTICE_PATH, useMobileViewport } from '../hooks/useMobileViewport'
 
 interface FormData {
   fullName: string
@@ -9,26 +11,17 @@ interface FormData {
   password: string
   confirmPassword: string
   role: 'student' | 'teacher' | ''
-  university: string
-  rollNumber: string
-  batch: string
-  department: string
-  subject: string
 }
 
 export default function Register() {
   const navigate = useNavigate()
+  const isMobile = useMobileViewport()
   const [formData, setFormData] = useState<FormData>({
     fullName: '',
     email: '',
     password: '',
     confirmPassword: '',
     role: '',
-    university: '',
-    rollNumber: '',
-    batch: '',
-    department: '',
-    subject: '',
   })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -65,16 +58,6 @@ export default function Register() {
       email: formData.email,
       password: formData.password,
       role: formData.role,
-      university: formData.university,
-      ...(formData.role === 'student'
-        ? {
-            roll_number: formData.rollNumber,
-            batch: formData.batch,
-          }
-        : {
-            department: formData.department,
-            subject: formData.subject,
-          }),
     }
 
      try {
@@ -121,12 +104,19 @@ export default function Register() {
        const userData = await userRes.json()
        localStorage.setItem('user', JSON.stringify(userData))
 
-       // Show success and redirect after brief delay
-       setSuccess('Account created successfully!')
-       setTimeout(() => {
-         const redirectPath = formData.role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard'
-         window.location.href = redirectPath
-       }, 500)
+// Show success and redirect after brief delay
+        setSuccess('Account created successfully!')
+        setTimeout(() => {
+          // The account is created and signed in either way; only the landing screen
+          // differs on phones, which get the desktop-recommended notice instead of the
+          // dashboard.
+          const redirectPath = isMobile
+            ? MOBILE_NOTICE_PATH
+            : formData.role === 'teacher'
+              ? '/teacher/dashboard'
+              : '/student/dashboard'
+          window.location.href = redirectPath
+        }, 500)
      } catch (err: unknown) {
        const errorMessage = err instanceof Error ? err.message : 'An error occurred'
        setError(errorMessage)
@@ -135,38 +125,35 @@ export default function Register() {
 
   return (
     <div className="auth-page" style={{ background: '#0A0A0F' }}>
-      {/* Gradient Orbs */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="gradient-orb gradient-orb-purple w-[600px] h-[600px] -top-40 -left-40 animate-orb-float"></div>
-        <div className="gradient-orb gradient-orb-cyan w-[500px] h-[500px] top-1/2 right-0 animate-orb-float" style={{ animationDelay: '-7s' }}></div>
-      </div>
+      {/* Background */}
+      <AuthBackdrop />
 
       <div className="auth-card" style={{ position: 'relative' }}>
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-[#1E1E29] hover:bg-[#2A2A3A] text-[#64748B] hover:text-white transition-all z-10"
+          className="auth-close"
           style={{ fontSize: '0' }}
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-500/20">
+        <div className="auth-header">
+          <div className="auth-icon w-16 h-16">
             <Sparkles className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-white">Create your account</h1>
-          <p className="text-[#94A3B8] mt-2">Join QuizGenius today</p>
+          <h1 className="auth-title">Create your account</h1>
+          <p className="auth-subtitle">Join QuizGenius today</p>
         </div>
 
         {error && <div className="mb-4 p-3 bg-red-900/30 border border-red-500/50 text-red-400 text-sm rounded">{error}</div>}
         {success && <div className="mb-4 p-3 bg-green-900/30 border border-green-500/50 text-green-400 text-sm rounded">{success}</div>}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="auth-form">
           <div>
             <label className="block text-sm font-medium text-[#94A3B8] mb-2">Full Name</label>
             <div className="relative">
-              <UserPlus className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#64748B]" />
+              <UserPlus className="auth-field-icon absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5" />
               <input
                 type="text"
                 name="fullName"
@@ -182,7 +169,7 @@ export default function Register() {
           <div>
             <label className="block text-sm font-medium text-[#94A3B8] mb-2">Email</label>
             <div className="relative">
-              <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#64748B]" />
+              <Mail className="auth-field-icon absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5" />
               <input
                 type="email"
                 name="email"
@@ -198,7 +185,7 @@ export default function Register() {
           <div>
             <label className="block text-sm font-medium text-[#94A3B8] mb-2">Password</label>
             <div className="relative">
-              <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#64748B]" />
+              <Lock className="auth-field-icon absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 name="password"
@@ -211,7 +198,7 @@ export default function Register() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
+                className="auth-eye-toggle absolute right-3 top-1/2 -translate-y-1/2"
               >
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -221,7 +208,7 @@ export default function Register() {
           <div>
             <label className="block text-sm font-medium text-[#94A3B8] mb-2">Confirm Password</label>
             <div className="relative">
-              <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#64748B]" />
+              <Lock className="auth-field-icon absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5" />
               <input
                 type={showConfirmPassword ? 'text' : 'password'}
                 name="confirmPassword"
@@ -234,7 +221,7 @@ export default function Register() {
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
+                className="auth-eye-toggle absolute right-3 top-1/2 -translate-y-1/2"
               >
                 {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -247,119 +234,21 @@ export default function Register() {
               <button
                 type="button"
                 onClick={() => handleRoleSelect('student')}
-                className={`flex-1 py-3 px-4 rounded-xl border text-sm font-semibold transition-all ${
-                  formData.role === 'student'
-                    ? 'bg-[#6366F1] text-white border-[#6366F1]'
-                    : 'bg-transparent text-white border-white/10 hover:border-indigo-500/50 hover:bg-indigo-500/10'
-                }`}
+                aria-pressed={formData.role === 'student'}
+                className={`auth-role ${formData.role === 'student' ? 'auth-role-active' : ''}`}
               >
                 Student
               </button>
               <button
                 type="button"
                 onClick={() => handleRoleSelect('teacher')}
-                className={`flex-1 py-3 px-4 rounded-xl border text-sm font-semibold transition-all ${
-                  formData.role === 'teacher'
-                    ? 'bg-[#6366F1] text-white border-[#6366F1]'
-                    : 'bg-transparent text-white border-white/10 hover:border-indigo-500/50 hover:bg-indigo-500/10'
-                }`}
+                aria-pressed={formData.role === 'teacher'}
+                className={`auth-role ${formData.role === 'teacher' ? 'auth-role-active' : ''}`}
               >
                 Teacher
               </button>
             </div>
           </div>
-
-          {formData.role === 'student' && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div>
-                <label className="block text-sm font-medium text-[#94A3B8] mb-2">University</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    name="university"
-                    required
-                    value={formData.university}
-                    onChange={handleChange}
-                    className="premium-input"
-                    placeholder="Your university name"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-[#94A3B8] mb-2">Roll Number</label>
-                  <input
-                    type="text"
-                    name="rollNumber"
-                    required
-                    value={formData.rollNumber}
-                    onChange={handleChange}
-                    className="premium-input"
-                    placeholder="e.g. 2024CS001"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[#94A3B8] mb-2">Batch</label>
-                  <input
-                    type="text"
-                    name="batch"
-                    required
-                    value={formData.batch}
-                    onChange={handleChange}
-                    className="premium-input"
-                    placeholder="e.g. 2024"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {formData.role === 'teacher' && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div>
-                <label className="block text-sm font-medium text-[#94A3B8] mb-2">University</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    name="university"
-                    required
-                    value={formData.university}
-                    onChange={handleChange}
-                    className="premium-input"
-                    placeholder="Your university name"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-[#94A3B8] mb-2">Department</label>
-                  <input
-                    type="text"
-                    name="department"
-                    required
-                    value={formData.department}
-                    onChange={handleChange}
-                    className="premium-input"
-                    placeholder="e.g. Computer Science"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[#94A3B8] mb-2">Subject</label>
-                  <input
-                    type="text"
-                    name="subject"
-                    required
-                    value={formData.subject}
-                    onChange={handleChange}
-                    className="premium-input"
-                    placeholder="e.g. Mathematics"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
 
           <button
             type="submit"
@@ -369,10 +258,10 @@ export default function Register() {
           </button>
         </form>
 
-        <div className="mt-6 text-center">
+        <div className="auth-bottom">
           <p className="text-[#94A3B8]">
             Already have an account?{' '}
-            <Link to="/login" className="text-[#818CF8] font-semibold hover:underline">
+            <Link to="/login" className="auth-link">
               Sign in
             </Link>
           </p>

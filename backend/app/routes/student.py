@@ -1,16 +1,70 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from typing import List, Optional
 import json
 import re
 from app.database import get_db
-from app.models import User, Quiz, QuizAttempt, StudentAnswer, Question
-from app.schemas import QuizResponse, QuizAttemptResponse, StudentAnswerCreate
+from app.models import User, Quiz, QuizAttempt, StudentAnswer, Question, Course, CourseEnrollment
+from app.schemas import (
+    QuizResponse,
+    QuizAttemptResponse,
+    StudentAnswerCreate,
+    StudentCourseResponse,
+    StudentCourseDetailResponse,
+    StudentCourseListResponse,
+    CourseJoinRequest,
+    CourseQuizItem,
+    CourseQuizListResponse,
+    StudentQuizItem,
+    StudentQuizListResponse,
+     StudentQuizResultItem,
+     StudentResultsListResponse,
+)
 from app.utils.auth import get_current_user, get_current_student
 from app.services.gemini_service import evaluate_answer
+from app.services.usage import lock_and_check_quota
 from datetime import datetime, timedelta
 
 router = APIRouter(prefix="/api/v1/student", tags=["Student"])
+
+
+def _serialize_student_course(course: Course, db: Session = None) -> dict:
+    """Serialize a course the signed-in student is enrolled in.
+
+    Only fields a student is allowed to see are returned: course identity, the
+    teacher's display name and real quiz/enrollment counts. The teacher's
+    private profile fields and other students' identities are never exposed.
+    """
+    return {
+        "id": course.id,
+        "name": course.name,
+        "description": course.description,
+        "short_name": course.short_name,
+        "course_code": course.course_code,
+        "teacher_id": course.teacher_id,
+        "teacher_name": course.teacher.full_name if course.teacher else None,
+        "created_at": course.created_at.strftime("%Y-%m-%d") if course.created_at else "",
+        "quiz_count": len(course.quizzes),
+        "student_count": len(course.enrollments),
+    }
+
+
+def _require_enrollment(db: Session, course_id: int, student: User) -> Course:
+    """Return the course only when the student is enrolled in it.
+
+    A student must never see a course they are not enrolled in, so an
+    unenrolled / non-existent course is reported as not found rather than
+    revealing its existence.
+    """
+    enrollment = db.query(CourseEnrollment).filter(
+        CourseEnrollment.course_id == course_id,
+        CourseEnrollment.student_id == student.id,
+    ).first()
+    if enrollment is None:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return enrollment.course
 
 def is_answer_invalid(student_answer):
     if student_answer is None:
@@ -27,10 +81,25 @@ def is_answer_invalid(student_answer):
 
 @router.get("/dashboard")
 def get_student_dashboard(current_user: User = Depends(get_current_student), db: Session = Depends(get_db)):
-    # Get available quizzes (published quizzes not yet attempted)
-    available_quizzes = db.query(Quiz).filter(
-        Quiz.is_published == True
-    ).all()
+    # Build the set of course_ids the student is enrolled in, then only return
+    # quizzes that belong to those courses. Unassigned/legacy quizzes (course_id
+    # IS NULL) are deliberately excluded so students never see someone else's
+    # or randomly-assigned content.
+    enrolled_course_ids = [
+        e.course_id
+        for e in db.query(CourseEnrollment).filter(
+            CourseEnrollment.student_id == current_user.id
+        ).all()
+    ]
+
+    available_quizzes = (
+        db.query(Quiz)
+        .filter(
+            Quiz.is_published == True,
+            Quiz.course_id.in_(enrolled_course_ids) if enrolled_course_ids else False,
+        )
+        .all()
+    )
 
     # Filter out quizzes already attempted by this student
     attempted_quiz_ids = [
@@ -46,6 +115,7 @@ def get_student_dashboard(current_user: User = Depends(get_current_student), db:
                 "id": quiz.id,
                 "title": quiz.title,
                 "subject": quiz.subject,
+                "course_name": quiz.course.name if quiz.course else None,
                 "questions": len(quiz.questions),
                 "timeLimit": quiz.time_limit or 30,
                 "difficulty": quiz.difficulty.value if quiz.difficulty else "medium"
@@ -69,17 +139,22 @@ def get_student_dashboard(current_user: User = Depends(get_current_student), db:
         })
 
     # Calculate metrics
-    quizzes_completed = len(recent_list)
-    total_attempts = db.query(QuizAttempt).filter(
-        QuizAttempt.student_id == current_user.id
+    quizzes_completed = db.query(QuizAttempt).filter(
+        QuizAttempt.student_id == current_user.id,
+        QuizAttempt.is_completed == True
     ).count()
     avg_score = 0
-    if total_attempts > 0:
+    if quizzes_completed > 0:
         attempts = db.query(QuizAttempt).filter(
             QuizAttempt.student_id == current_user.id,
             QuizAttempt.is_completed == True
         ).all()
         avg_score = sum(a.score or 0 for a in attempts) / len(attempts) if attempts else 0
+
+    # Real count of courses the authenticated student is enrolled in.
+    enrolled_courses = db.query(CourseEnrollment).filter(
+        CourseEnrollment.student_id == current_user.id
+    ).count()
 
     return {
         "available_quizzes": available_list,
@@ -87,20 +162,69 @@ def get_student_dashboard(current_user: User = Depends(get_current_student), db:
         "metrics": {
             "quizzes_available": len(available_list),
             "quizzes_completed": quizzes_completed,
-            "avg_score": round(avg_score, 1)
+            "avg_score": round(avg_score, 1),
+            "joined_courses": enrolled_courses,
         }
     }
 
-@router.get("/quizzes", response_model=List[QuizResponse])
+@router.get("/quizzes", response_model=StudentQuizListResponse)
 def list_available_quizzes(current_user: User = Depends(get_current_student), db: Session = Depends(get_db)):
-    quizzes = db.query(Quiz).filter(Quiz.is_published == True).all()
-    return quizzes
+    """List every published quiz from courses the student is enrolled in.
+
+    Only quizzes whose course the student is enrolled in are returned.
+    Unassigned quizzes (course_id IS NULL) are never shown here.
+    """
+    enrolled_course_ids = [
+        e.course_id
+        for e in db.query(CourseEnrollment).filter(
+            CourseEnrollment.student_id == current_user.id
+        ).all()
+    ]
+
+    quizzes = (
+        db.query(Quiz)
+        .filter(
+            Quiz.is_published == True,
+            Quiz.course_id.in_(enrolled_course_ids) if enrolled_course_ids else False,
+        )
+        .all()
+    )
+
+    items = []
+    for quiz in quizzes:
+        question_count = db.query(func.count(Question.id)).filter(
+            Question.quiz_id == quiz.id
+        ).scalar() or 0
+        items.append({
+            "id": quiz.id,
+            "title": quiz.title,
+            "subject": quiz.subject,
+            "course_id": quiz.course_id,
+            "course_name": quiz.course.name if quiz.course else None,
+            "question_count": question_count,
+            "created_at": quiz.created_at.strftime("%Y-%m-%d") if quiz.created_at else "",
+            "is_published": bool(quiz.is_published),
+            "time_limit": quiz.time_limit,
+            "difficulty": quiz.difficulty.value if quiz.difficulty else None,
+        })
+    return StudentQuizListResponse(quizzes=items, total=len(items))
 
 @router.get("/quizzes/{quiz_id}", response_model=QuizResponse)
 def get_quiz(quiz_id: int, current_user: User = Depends(get_current_student), db: Session = Depends(get_db)):
     quiz = db.query(Quiz).filter(Quiz.id == quiz_id, Quiz.is_published == True).first()
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
+
+    # For course-based quizzes, enforce enrollment so a student cannot bypass
+    # course membership with a direct URL/API request. Quizzes without a course
+    # (legacy, joined by code) are left untouched per existing behavior.
+    if quiz.course_id is not None:
+        enrolled = db.query(CourseEnrollment).filter(
+            CourseEnrollment.course_id == quiz.course_id,
+            CourseEnrollment.student_id == current_user.id,
+        ).first()
+        if not enrolled:
+            raise HTTPException(status_code=403, detail="You are not enrolled in this course.")
     
     # Manually build response to ensure proper JSON formatting (especially options)
     questions_list = []
@@ -144,6 +268,17 @@ def start_quiz(quiz_id: int, current_user: User = Depends(get_current_student), 
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
 
+    # For course-based quizzes, enforce enrollment so a student cannot bypass
+    # course membership with a direct URL/API request. Quizzes without a course
+    # (legacy, joined by code) are left untouched per existing behavior.
+    if quiz.course_id is not None:
+        enrolled = db.query(CourseEnrollment).filter(
+            CourseEnrollment.course_id == quiz.course_id,
+            CourseEnrollment.student_id == current_user.id,
+        ).first()
+        if not enrolled:
+            raise HTTPException(status_code=403, detail="You are not enrolled in this course.")
+
     # Check if already attempted
     existing = db.query(QuizAttempt).filter(
         QuizAttempt.quiz_id == quiz_id,
@@ -151,6 +286,16 @@ def start_quiz(quiz_id: int, current_user: User = Depends(get_current_student), 
     ).first()
     if existing:
         raise HTTPException(status_code=400, detail="You have already attempted this quiz")
+
+    # Monthly attempt quota. Only completed attempts count towards usage, so
+    # opening a quiz costs nothing - the limit is checked here to stop a NEW
+    # attempt from being started once the month is used up, and usage itself
+    # only moves when the attempt is submitted (see submit_quiz_attempt).
+    try:
+        lock_and_check_quota(db, current_user)
+    except HTTPException:
+        db.rollback()
+        raise
 
     attempt = QuizAttempt(
         student_id=current_user.id,
@@ -388,10 +533,201 @@ def get_quiz_results(attempt_id: int, current_user: User = Depends(get_current_s
         })
 
     return {
-        "quiz_title": quiz.title,
-        "score": attempt.score,
-        "max_score": attempt.max_score,
-        "percentage": round((attempt.score / attempt.max_score * 100) if attempt.max_score else 0, 1),
-        "completed_at": attempt.completed_at,
-        "questions": question_details
-    }
+         "quiz_title": quiz.title,
+         "score": attempt.score,
+         "max_score": attempt.max_score,
+         "percentage": round((attempt.score / attempt.max_score * 100) if attempt.max_score else 0, 1),
+         "completed_at": attempt.completed_at,
+         "questions": question_details
+     }
+
+
+@router.get("/results", response_model=StudentResultsListResponse)
+def list_student_results(
+    current_user: User = Depends(get_current_student),
+    db: Session = Depends(get_db),
+):
+    """List all completed quiz attempts for the authenticated student.
+
+    Only completed attempts belonging to the current student are returned.
+    Every attempt is independently included when a student has retaken a quiz.
+    """
+    attempts = (
+        db.query(QuizAttempt)
+        .filter(
+            QuizAttempt.student_id == current_user.id,
+            QuizAttempt.is_completed == True,
+        )
+        .order_by(QuizAttempt.completed_at.desc(), QuizAttempt.id.desc())
+        .all()
+    )
+
+    PASS_PERCENTAGE = 50.0
+
+    items = []
+    for attempt in attempts:
+        quiz = db.query(Quiz).filter(Quiz.id == attempt.quiz_id).first()
+        quiz_title = quiz.title if quiz else "Unknown Quiz"
+        course_name = quiz.course.name if quiz and quiz.course else None
+
+        percentage = round((attempt.score / attempt.max_score * 100) if attempt.max_score else 0, 1)
+        status = "passed" if percentage >= PASS_PERCENTAGE else "failed"
+
+        items.append({
+            "id": attempt.id,
+            "quiz_id": attempt.quiz_id,
+            "quiz_title": quiz_title,
+            "course_name": course_name,
+            "score": float(attempt.score or 0),
+            "max_score": float(attempt.max_score or 0),
+            "percentage": percentage,
+            "completed_at": attempt.completed_at.isoformat() if attempt.completed_at else "",
+            "status": status,
+        })
+
+    total = len(items)
+    if total > 0:
+        scores = [i["percentage"] for i in items]
+        average_score = round(sum(scores) / total, 1)
+        highest_score = round(max(scores), 1)
+        passed_count = sum(1 for s in scores if s >= PASS_PERCENTAGE)
+    else:
+        average_score = 0.0
+        highest_score = 0.0
+        passed_count = 0
+
+    return StudentResultsListResponse(
+        results=items,
+        total=total,
+        average_score=average_score,
+        highest_score=highest_score,
+        passed_count=passed_count,
+        pass_percentage=PASS_PERCENTAGE,
+    )
+
+
+# ── Student Course routes ───────────────────────────────────────────
+@router.post("/courses/join", response_model=StudentCourseResponse)
+def join_course(
+    payload: CourseJoinRequest,
+    current_user: User = Depends(get_current_student),
+    db: Session = Depends(get_db),
+):
+    """Join an existing course by its unique course code.
+
+    The authenticated student's own id is always used for the enrollment -
+    a student_id supplied by the frontend is never trusted.
+    """
+    code = (payload.course_code or "").strip()
+    if not code:
+        raise HTTPException(status_code=400, detail="Course code is required")
+
+    # Case-insensitive lookup: codes are generated uppercase (QG-XXXXX) but a
+    # student may paste them in any case and with surrounding whitespace.
+    course = db.query(Course).filter(
+        func.upper(Course.course_code) == code.upper()
+    ).first()
+    if not course:
+        raise HTTPException(
+            status_code=404,
+            detail="Course not found. Check the course code and try again.",
+        )
+
+    # Prevent duplicate enrollment - the DB unique constraint on
+    # (course_id, student_id) is the final guard, but we check first so we can
+    # return a friendly 409 instead of relying on a raw IntegrityError.
+    existing = db.query(CourseEnrollment).filter(
+        CourseEnrollment.course_id == course.id,
+        CourseEnrollment.student_id == current_user.id,
+    ).first()
+    if existing is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="You are already enrolled in this course.",
+        )
+
+    enrollment = CourseEnrollment(
+        course_id=course.id,
+        student_id=current_user.id,
+    )
+    db.add(enrollment)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="You are already enrolled in this course.",
+        )
+    db.refresh(enrollment)
+    return _serialize_student_course(course, db)
+
+
+@router.get("/courses", response_model=StudentCourseListResponse)
+def list_student_courses(
+    current_user: User = Depends(get_current_student),
+    db: Session = Depends(get_db),
+):
+    """List every course the authenticated student is enrolled in."""
+    enrollments = (
+        db.query(CourseEnrollment)
+        .filter(CourseEnrollment.student_id == current_user.id)
+        .order_by(CourseEnrollment.joined_at.desc(), CourseEnrollment.id.desc())
+        .all()
+    )
+    courses = [_serialize_student_course(e.course, db) for e in enrollments]
+    return StudentCourseListResponse(courses=courses, total=len(courses))
+
+
+@router.get("/courses/{course_id}", response_model=StudentCourseDetailResponse)
+def get_student_course(
+    course_id: int,
+    current_user: User = Depends(get_current_student),
+    db: Session = Depends(get_db),
+):
+    """Course detail for an enrolled student.
+
+    Returns 404 for any course the student is not enrolled in, so direct URL
+    access never exposes a course they should not see.
+    """
+    course = _require_enrollment(db, course_id, current_user)
+    return _serialize_student_course(course, db)
+
+
+@router.get("/courses/{course_id}/quizzes", response_model=CourseQuizListResponse)
+def list_student_course_quizzes(
+    course_id: int,
+    current_user: User = Depends(get_current_student),
+    db: Session = Depends(get_db),
+):
+    """Published quizzes assigned to a course the student is enrolled in.
+
+    Only published quizzes are returned so students never see drafts. The
+    enrollment check means a non-enrolled student gets 404, never the quiz list.
+    """
+    _require_enrollment(db, course_id, current_user)
+
+    quizzes = (
+        db.query(Quiz)
+        .filter(Quiz.course_id == course_id, Quiz.is_published == True)
+        .order_by(Quiz.created_at.desc(), Quiz.id.desc())
+        .all()
+    )
+
+    items = []
+    for quiz in quizzes:
+        question_count = db.query(func.count(Question.id)).filter(
+            Question.quiz_id == quiz.id
+        ).scalar() or 0
+        items.append({
+            "id": quiz.id,
+            "title": quiz.title,
+            "subject": quiz.subject,
+            "course_id": quiz.course_id,
+            "question_count": question_count,
+            "created_at": quiz.created_at.strftime("%Y-%m-%d") if quiz.created_at else "",
+            "is_published": bool(quiz.is_published),
+            "time_limit": quiz.time_limit,
+            "difficulty": quiz.difficulty.value if quiz.difficulty else None,
+        })
+    return CourseQuizListResponse(quizzes=items, total=len(items))

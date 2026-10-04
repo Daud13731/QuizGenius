@@ -71,7 +71,7 @@ export default function PaymentPopup({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[65] flex items-start justify-center pt-20 px-4 pb-4 overflow-y-auto"
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -86,7 +86,7 @@ export default function PaymentPopup({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="relative bg-[#0D0D14] border border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl"
+            className="relative bg-[#0D0D14] border border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl max-h-[calc(100vh-8rem)] overflow-y-auto"
             style={{
               boxShadow: '0 0 40px rgba(99, 102, 241, 0.25), 0 20px 60px rgba(0, 0, 0, 0.5)',
             }}
@@ -241,14 +241,14 @@ export default function PaymentPopup({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                  className="fixed inset-0 z-[65] flex items-start justify-center pt-20 px-4 pb-4 overflow-y-auto"
                 >
                   <motion.div
                     initial={{ opacity: 0, scale: 0.9, y: 20 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.9, y: 20 }}
                     transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                    className="relative bg-[#0D0D14] border border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl"
+                    className="relative bg-[#0D0D14] border border-white/10 rounded-2xl p-8 max-w-lg w-full shadow-2xl max-h-[calc(100vh-8rem)] overflow-y-auto"
                     style={{
                       boxShadow: '0 0 40px rgba(99, 102, 241, 0.25), 0 20px 60px rgba(0, 0, 0, 0.5)',
                     }}
